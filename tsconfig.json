@@ -1,0 +1,3 @@
+{
+  "extends": "@kairobot/typescript-config/base.json"
+}
