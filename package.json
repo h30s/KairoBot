@@ -1,0 +1,27 @@
+{
+  "name": "kairobot",
+  "version": "0.0.1",
+  "devDependencies": {
+    "@biomejs/biome": "2.6.3",
+    "@kairobot/typescript-config": "workspace:*",
+    "turbo": "^2.11.10",
+    "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "packageManager": "bun@1.4.0",
+  "private": true,
+  "scripts": {
+    "build": "turbo build",
+    "dev": "turbo dev",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "check": "biome check --write .",
+    "typecheck": "turbo typecheck"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
+}
