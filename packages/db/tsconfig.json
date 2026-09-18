@@ -1,0 +1,11 @@
+{
+  "extends": "@kairobot/typescript-config/library.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "paths": {
+      "@kairobot/db/*": ["./src/*"]
+    }
+  },
+  "include": ["."],
+  "exclude": ["node_modules", "dist"]
+}
