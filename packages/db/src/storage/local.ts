@@ -81,3 +81,74 @@ export async function uploadLocalObject(
   }
 }
 
+export async function getLocalObject(
+  bucket: string,
+  path: string,
+): Promise<StorageDownloadResult> {
+  try {
+    const buf = await readFile(safeLocalPath(bucket, path));
+    return { data: new Blob([new Uint8Array(buf)]), error: null };
+  } catch (err) {
+    return { data: null, error: toStorageError(err) };
+  }
+}
+
+export function getLocalPublicUrl(
+  bucket: string,
+  path: string,
+  options?: StorageUrlOptions,
+): StoragePublicUrlResult {
+  const encodedPath = path
+    .replace(/^\/+/, "")
+    .split("/")
+    .map(encodeURIComponent)
+    .join("/");
+  const dl = options?.download ? "?download=1" : "";
+  return {
+    data: {
+      publicUrl: `${getApiBaseUrl()}/api/storage/${encodeURIComponent(bucket)}/${encodedPath}${dl}`,
+    },
+  };
+}
+
+export async function deleteLocalObjects(
+  bucket: string,
+  paths: string[],
+): Promise<StorageDeleteResult> {
+  try {
+    const removed: { name: string }[] = [];
+    for (const p of paths) {
+      await rm(safeLocalPath(bucket, p), { force: true });
+      removed.push({ name: p });
+    }
+    return { data: removed, error: null };
+  } catch (err) {
+    return { data: null, error: toStorageError(err) };
+  }
+}
+
+export async function listLocalObjects(
+  bucket: string,
+  path?: string,
+): Promise<StorageListResult> {
+  try {
+    const dir = safeLocalPath(bucket, path || "");
+    const entries = await readdir(dir, { withFileTypes: true });
+    const items = await Promise.all(
+      entries.map(async (entry) => {
+        const info = await stat(join(dir, entry.name)).catch(() => null);
+        return {
+          name: entry.name,
+          id: entry.name,
+          updated_at: info?.mtime.toISOString() ?? null,
+          created_at: info?.birthtime.toISOString() ?? null,
+          last_accessed_at: info?.atime.toISOString() ?? null,
+          metadata: info ? { size: info.size } : null,
+        };
+      }),
+    );
+    return { data: items, error: null };
+  } catch (err) {
+    return { data: null, error: toStorageError(err) };
+  }
+}
