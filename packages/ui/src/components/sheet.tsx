@@ -184,3 +184,199 @@ function Sheet({
     )
   })
 
+  const ctx = React.useMemo(() => ({ variant, open }), [variant, open])
+
+  return (
+    <SheetContext.Provider value={ctx}>
+      <SheetPrimitive.Root
+        data-slot="sheet"
+        modal={variant === "floating"}
+        disablePointerDismissal={variant === "sidebar"}
+        open={open}
+        onOpenChange={handleOpenChange}
+        {...props}
+      />
+    </SheetContext.Provider>
+  )
+}
+
+function SheetTrigger({ ...props }: SheetPrimitive.Trigger.Props) {
+  return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />
+}
+
+function SheetClose({ ...props }: SheetPrimitive.Close.Props) {
+  return <SheetPrimitive.Close data-slot="sheet-close" {...props} />
+}
+
+function SheetPortal({ ...props }: SheetPrimitive.Portal.Props) {
+  return <SheetPrimitive.Portal data-slot="sheet-portal" {...props} />
+}
+
+function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
+  return (
+    <SheetPrimitive.Backdrop
+      data-slot="sheet-overlay"
+      className={cn(
+        "fixed inset-0 z-50 bg-black/50 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-[2px]",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function SheetContent({
+  className,
+  children,
+  side = "right",
+  showCloseButton = true,
+  alwaysDark = false,
+  resizable = true,
+  minWidth,
+  maxWidth,
+  ...props
+}: SheetPrimitive.Popup.Props & {
+  side?: SheetSide
+  showCloseButton?: boolean
+  alwaysDark?: boolean
+  resizable?: boolean
+  minWidth?: number
+  maxWidth?: number
+}) {
+  const { variant, open } = React.useContext(SheetContext)
+  const provider = React.useContext(SheetProviderContext)
+  const width = React.useContext(SheetWidthContext)
+
+  const sidebarSide =
+    variant === "sidebar" && (side === "left" || side === "right") ? side : null
+
+  React.useEffect(() => {
+    if (!provider || !sidebarSide || !open) return
+    provider.setSidebarSide(sidebarSide)
+    return () => provider.setSidebarSide(null)
+  }, [provider, sidebarSide, open])
+
+  const handleResize = React.useCallback(
+    (newWidthPx: number) => {
+      provider?.setSidebarWidth(`${newWidthPx}px`)
+    },
+    [provider]
+  )
+
+  return (
+    <SheetPortal className={cn(alwaysDark && "dark")}>
+      {!sidebarSide && <SheetOverlay />}
+      <SheetPrimitive.Popup
+        data-slot="sheet-content"
+        data-side={side}
+        data-variant={sidebarSide ? "sidebar" : "floating"}
+        style={sidebarSide ? { width, maxWidth: "none" } : undefined}
+        className={cn(
+          "fixed z-50 flex flex-col gap-4 border border-line bg-app bg-clip-padding text-sm text-ink shadow-[var(--shadow-xl)]",
+
+          "data-[side=bottom]:inset-x-3 data-[side=bottom]:bottom-3 data-[side=bottom]:max-h-[85dvh] data-[side=bottom]:rounded-[24px]",
+          "data-[side=top]:inset-x-3 data-[side=top]:top-3 data-[side=top]:max-h-[85dvh] data-[side=top]:rounded-[24px]",
+          "data-[side=left]:inset-y-3 data-[side=left]:left-3 data-[side=left]:rounded-[24px]",
+          "data-[side=right]:inset-y-3 data-[side=right]:right-3 data-[side=right]:rounded-[24px]",
+
+          sidebarSide
+            ? [
+                "max-w-none! transition-[translate] duration-100 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform",
+                "data-[side=left]:data-ending-style:-translate-x-[calc(100%+0.75rem)] data-[side=left]:data-starting-style:-translate-x-[calc(100%+0.75rem)]",
+                "data-[side=right]:data-ending-style:translate-x-[calc(100%+0.75rem)] data-[side=right]:data-starting-style:translate-x-[calc(100%+0.75rem)]",
+              ]
+            : [
+                "transition duration-100 ease-in-out data-ending-style:opacity-0 data-starting-style:opacity-0",
+                "data-[side=bottom]:data-ending-style:translate-y-4 data-[side=bottom]:data-starting-style:translate-y-4",
+                "data-[side=top]:data-ending-style:-translate-y-4 data-[side=top]:data-starting-style:-translate-y-4",
+                "data-[side=left]:max-w-sm data-[side=left]:data-ending-style:-translate-x-4 data-[side=left]:data-starting-style:-translate-x-4",
+                "data-[side=right]:max-w-[95%] data-[side=right]:data-ending-style:translate-x-4 data-[side=right]:data-starting-style:translate-x-4 sm:data-[side=right]:max-w-sm",
+              ],
+
+          className
+        )}
+        {...props}
+      >
+        {sidebarSide && resizable && (
+          <SheetResizeHandle
+            side={sidebarSide}
+            onResize={handleResize}
+            minWidth={minWidth}
+            maxWidth={maxWidth}
+          />
+        )}
+        {children}
+        {showCloseButton && (
+          <SheetPrimitive.Close
+            data-slot="sheet-close"
+            render={
+              <Button
+                className="absolute top-3.5 right-3.5 size-7 rounded-full text-ink-tertiary hover:bg-ink/[0.08] hover:text-ink"
+                size="icon-xs"
+                variant="ghost"
+              />
+            }
+          >
+            <XIcon className="size-3.5" />
+            <span className="sr-only">Close</span>
+          </SheetPrimitive.Close>
+        )}
+      </SheetPrimitive.Popup>
+    </SheetPortal>
+  )
+}
+
+function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="sheet-header"
+      className={cn("flex flex-col gap-1.5 p-4", className)}
+      {...props}
+    />
+  )
+}
+
+function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="sheet-footer"
+      className={cn("mt-auto flex flex-col gap-2 p-4", className)}
+      {...props}
+    />
+  )
+}
+
+function SheetTitle({ className, ...props }: SheetPrimitive.Title.Props) {
+  return (
+    <SheetPrimitive.Title
+      data-slot="sheet-title"
+      className={cn("font-heading font-medium text-foreground", className)}
+      {...props}
+    />
+  )
+}
+
+function SheetDescription({
+  className,
+  ...props
+}: SheetPrimitive.Description.Props) {
+  return (
+    <SheetPrimitive.Description
+      data-slot="sheet-description"
+      className={cn("text-sm text-muted-foreground", className)}
+      {...props}
+    />
+  )
+}
+
+export {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetProvider,
+  SheetTitle,
+  SheetTrigger,
+}
