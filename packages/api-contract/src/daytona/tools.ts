@@ -1,0 +1,43 @@
+import {
+  type CreateDaytonaToolsOptions,
+  createDaytonaSandboxContext,
+} from "./tools/context.js";
+import { createDaytonaFileSystemTools } from "./tools/filesystem.js";
+import { createDaytonaInputTools } from "./tools/input.js";
+import { createDaytonaScreenTools } from "./tools/screen.js";
+import { createDaytonaBrowserTools } from "./tools/browser.js";
+
+export type { CreateDaytonaToolsOptions } from "./tools/context.js";
+
+export function createDaytonaTools(
+  options: CreateDaytonaToolsOptions,
+): Record<string, any> {
+  const ctx = createDaytonaSandboxContext(options);
+
+  const fileSystemTools = createDaytonaFileSystemTools(ctx);
+  const inputTools = createDaytonaInputTools(ctx);
+  const screenTools = createDaytonaScreenTools(ctx);
+  const browserTools = createDaytonaBrowserTools(ctx);
+
+  return {
+    bash: fileSystemTools.bash,
+    read_file: fileSystemTools.read_file,
+    write_file: fileSystemTools.write_file,
+    list_files: fileSystemTools.list_files,
+    save_and_share_file: fileSystemTools.save_and_share_file,
+
+    mouse_click: inputTools.mouse_click,
+    mouse_move: inputTools.mouse_move,
+    mouse_scroll: inputTools.mouse_scroll,
+    keyboard_type: inputTools.keyboard_type,
+
+    view_screen: screenTools.view_screen,
+    show_screen: screenTools.show_screen,
+    take_screenshot: screenTools.take_screenshot,
+
+    browser_navigate: browserTools.browser_navigate,
+    browser_extract_content: browserTools.browser_extract_content,
+    browser_wait_for_user: browserTools.browser_wait_for_user,
+    browser_close: browserTools.browser_close,
+  };
+}
