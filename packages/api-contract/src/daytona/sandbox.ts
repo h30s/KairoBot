@@ -121,3 +121,127 @@ export async function createAgentSandboxResult(
       .replace(/[^a-z0-9]/g, "-")
       .slice(0, 20)}-${Date.now().toString(36)}`;
 
+    const sandbox = await daytona.create(imageId, {
+      name: sanitizedName,
+      ...(region ? { region } : {}),
+      persistent: true,
+      env: { VNC_RESOLUTION: "1280x720" },
+    });
+
+    const redis = getRedis();
+    if (redis) {
+      await redis
+        .set(
+          `daytona:sandbox:${sandbox.id}`,
+          JSON.stringify({
+            id: sandbox.id,
+            name: sandbox.name,
+            region: sandbox.region,
+            createdAt: Date.now(),
+          }),
+          { ex: 86400 * 7 },
+        )
+        .catch(() => {});
+    }
+
+    return { sandboxId: sandbox.id };
+  } catch (err) {
+    console.error("Failed to create Daytona sandbox for agent:", err);
+    const message =
+      err instanceof Error ? err.message : "Failed to create Daytona sandbox.";
+    return { sandboxId: null, error: message };
+  }
+}
+
+export async function createAgentSandbox(
+  agentName: string,
+  userId?: string,
+): Promise<string | null> {
+  const result = await createAgentSandboxResult(agentName, userId);
+  return result.sandboxId;
+}
+
+export async function deleteAgentSandbox(
+  sandboxId: string,
+  userId?: string,
+): Promise<void> {
+  const cfg = await getEffectiveDaytonaConfig(userId);
+  const daytona = getDaytonaClient(cfg.apiKey);
+  if (!daytona || !sandboxId) return;
+
+  const redis = getRedis();
+  if (redis) {
+    await redis.del(`daytona:sandbox:${sandboxId}`).catch(() => {});
+  }
+
+  try {
+    await daytona.delete(sandboxId);
+  } catch (err) {
+    console.warn(`Failed to delete Daytona sandbox ${sandboxId}:`, err);
+  }
+}
+
+export async function getAgentSandbox(
+  sandboxId: string,
+  userId?: string,
+): Promise<Sandbox | null> {
+  if (!sandboxId) return null;
+
+  const cfg = await getEffectiveDaytonaConfig(userId);
+  const daytona = getDaytonaClient(cfg.apiKey);
+  if (!daytona) return null;
+
+  try {
+    const sandbox = await daytona.get(sandboxId);
+    if (!sandbox) return null;
+
+    await ensureSandboxRunning(sandbox);
+    return sandbox;
+  } catch (err) {
+    console.error(`Failed to retrieve Daytona sandbox ${sandboxId}:`, err);
+    return null;
+  }
+}
+
+export async function ensureDesktopLiveView(
+  sandbox: Sandbox,
+): Promise<string | null> {
+  const redis = getRedis();
+  const cacheKey = `daytona:preview:${sandbox.id}`;
+
+  if (redis) {
+    try {
+      const cachedUrl = await redis.get<string>(cacheKey);
+      if (cachedUrl) {
+        return cachedUrl;
+      }
+    } catch {}
+  }
+
+  try {
+    await ensureSandboxRunning(sandbox);
+
+    await sandbox.computerUse
+      .start({ resolution: { width: 1280, height: 720 } })
+      .catch(() => {});
+
+    await sandbox.process
+      .run(START_NOVNC_COMMAND, { timeoutSeconds: 120 })
+      .catch(() => {});
+
+    const preview = await sandbox.ports.signedPreviewLink(6080, {
+      expiresInSeconds: 3600,
+    });
+    const baseUrl = preview.url.replace(/\/$/, "");
+    const url = `${baseUrl}/vnc.html?autoconnect=true&resize=scale`;
+
+    if (redis && url) {
+      await redis.set(cacheKey, url, { ex: 3000 }).catch(() => {});
+    }
+
+    return url;
+  } catch (err) {
+    console.warn("Failed to get signed preview URL for sandbox desktop:", err);
+    return null;
+  }
+}
