@@ -132,3 +132,117 @@ export function createDaytonaBrowserTools(
           };
         }
 
+        const [windows, tree] = await Promise.all([
+          sandbox.computerUse.display.windows().catch(() => ({ windows: [] })),
+          sandbox.computerUse.a11y
+            .tree({ scope: "all", maxDepth: 3 })
+            .catch(() => null),
+        ]);
+
+        let summary = `Open Windows:\n${JSON.stringify(windows, null, 2)}\n\nAccessibility Tree:\n${JSON.stringify(tree, null, 2)}`;
+        if (summary.length > maxChars) {
+          summary = `${summary.slice(0, maxChars)}\n...[truncated]`;
+        }
+
+        return {
+          success: true,
+          content: summary,
+          sandboxId: sandbox.id,
+        };
+      } catch (err: any) {
+        return {
+          success: false,
+          error: `Extract content failed: ${err.message}`,
+        };
+      }
+    },
+  });
+
+  const browserWaitForUser = tool({
+    description:
+      "Pauses execution and opens the live desktop preview for the user to complete a manual action (such as logging in, solving a CAPTCHA, or approving 2FA). Returns when the user clicks 'I'm Done'.",
+    inputSchema: z.object({
+      instruction: z
+        .string()
+        .describe(
+          "Clear instructions explaining what action the user must take on the screen",
+        ),
+      timeoutSeconds: z
+        .number()
+        .default(120)
+        .describe("Maximum seconds to wait (up to 300s)"),
+    }),
+    execute: async ({ instruction, timeoutSeconds }) => {
+      try {
+        const sandbox = await getSandbox();
+        const liveViewUrl = await getLiveView(sandbox);
+        const timeoutMs = Math.min(Math.max(timeoutSeconds, 10), 300) * 1000;
+
+        const requestId = `hitl_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        await setPendingHumanInteraction(contextKey, {
+          id: requestId,
+          contextKey,
+          instruction,
+          liveViewUrl,
+          createdAt: Date.now(),
+          timeoutSeconds,
+        });
+
+        const hitlRes = await waitForHumanInteractionResponse(
+          contextKey,
+          timeoutMs,
+        );
+
+        const resolutionNote =
+          hitlRes?.action === "skipped"
+            ? "User skipped interaction."
+            : hitlRes
+              ? `User confirmed completion in UI${hitlRes.notes ? `: ${hitlRes.notes}` : "."}`
+              : "Wait timeout elapsed; continuing.";
+
+        return {
+          success: true,
+          message: `User interaction step completed: "${instruction}". ${resolutionNote}`,
+          sandboxId: sandbox.id,
+          liveViewUrl,
+        };
+      } catch (err: any) {
+        return {
+          success: false,
+          error: `Wait for user interaction failed: ${err.message}`,
+        };
+      }
+    },
+  });
+
+  const browserClose = tool({
+    description:
+      "Stops desktop computer use processes in the sandbox and ends the live VNC/desktop session. Call this when you are finished using the desktop screen or when the user asks to close/stop the desktop.",
+    inputSchema: z.object({}),
+    execute: async () => {
+      try {
+        const sandbox = await getSandbox();
+        await clearActiveDesktopSessionInfo(contextKey).catch(() => {});
+        await sandbox.computerUse.stop().catch(() => {});
+        return {
+          success: true,
+          message:
+            "Daytona desktop processes stopped and session closed successfully",
+        };
+      } catch (err: any) {
+        await clearActiveDesktopSessionInfo(contextKey).catch(() => {});
+        return {
+          success: false,
+          error: `Failed to stop desktop processes: ${err.message}`,
+        };
+      }
+    },
+  });
+
+  return {
+    browser_navigate: browserNavigate,
+    browser_extract_content: browserExtractContent,
+    browser_wait_for_user: browserWaitForUser,
+    browser_close: browserClose,
+  };
+}
