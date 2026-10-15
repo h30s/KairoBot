@@ -163,3 +163,161 @@ export async function validateProviderConfig(
     };
   }
 
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+
+  try {
+    let modelsUrl = `${cleanBaseUrl}/models`;
+    const headers: Record<string, string> = { Accept: "application/json" };
+
+    if (endpointKind === "google") {
+      modelsUrl = `${cleanBaseUrl}/models?key=${encodeURIComponent(rawKey)}`;
+    } else if (endpointKind === "anthropic") {
+      headers["x-api-key"] = rawKey;
+      headers["anthropic-version"] = "2023-06-01";
+    } else if (rawKey && rawKey !== NO_KEY_SENTINEL) {
+      headers.Authorization = `Bearer ${rawKey}`;
+    }
+
+    const res = await fetch(modelsUrl, {
+      method: "GET",
+      headers,
+      signal: controller.signal,
+    });
+
+    const requestedModel = (input.model ?? "").trim();
+
+    if (res.ok) {
+      const json = (await res.json().catch(() => ({}))) as RawModelsPayload;
+      const uniqueModels = parseProviderModels(json, endpointKind);
+      const lowerBase = cleanBaseUrl.toLowerCase();
+      const isAzureEndpoint =
+        lowerBase.includes("azure.com") || lowerBase.includes("azure-api.net");
+
+      if (isAzureEndpoint) {
+        if (!requestedModel) {
+          return {
+            valid: true,
+            baseUrl: cleanBaseUrl,
+            endpointKind,
+            models: [],
+            message:
+              "Azure key is valid. Azure does not list deployed models via API key — enter your exact Deployment Name below and click Verify & save.",
+          };
+        }
+        const probe = await probeOpenAICompatibleChat(
+          cleanBaseUrl,
+          rawKey,
+          requestedModel,
+        );
+        if (!probe.ok) {
+          return {
+            valid: false,
+            baseUrl: cleanBaseUrl,
+            endpointKind,
+            models: [],
+            error: probe.error,
+          };
+        }
+        return {
+          valid: true,
+          baseUrl: cleanBaseUrl,
+          endpointKind,
+          models: [{ id: requestedModel, displayName: requestedModel }],
+          verifiedModel: requestedModel,
+          message: `Deployment "${requestedModel}" verified and working!`,
+        };
+      }
+
+      if (
+        requestedModel &&
+        endpointKind === "openai-compatible" &&
+        !uniqueModels.some((m) => m.id === requestedModel)
+      ) {
+        const probe = await probeOpenAICompatibleChat(
+          cleanBaseUrl,
+          rawKey,
+          requestedModel,
+        );
+        if (!probe.ok) {
+          return {
+            valid: false,
+            baseUrl: cleanBaseUrl,
+            endpointKind,
+            models: uniqueModels,
+            error: probe.error,
+          };
+        }
+      }
+
+      return {
+        valid: true,
+        baseUrl: cleanBaseUrl,
+        endpointKind,
+        models: uniqueModels,
+        verifiedModel: requestedModel || uniqueModels[0]?.id,
+        message:
+          uniqueModels.length > 0
+            ? `Connected — ${uniqueModels.length} models found.`
+            : "Connected and verified.",
+      };
+    }
+
+    if (res.status === 401 || res.status === 403) {
+      return {
+        valid: false,
+        baseUrl: cleanBaseUrl,
+        endpointKind,
+        models: [],
+        error: `Authentication failed (HTTP ${res.status}). Please check your API key.`,
+      };
+    }
+
+    if (endpointKind === "openai-compatible" && requestedModel) {
+      const probe = await probeOpenAICompatibleChat(
+        cleanBaseUrl,
+        rawKey,
+        requestedModel,
+      );
+      if (probe.ok) {
+        return {
+          valid: true,
+          baseUrl: cleanBaseUrl,
+          endpointKind,
+          models: [{ id: requestedModel, displayName: requestedModel }],
+          verifiedModel: requestedModel,
+          message: `Verified with model "${requestedModel}".`,
+        };
+      }
+      return {
+        valid: false,
+        baseUrl: cleanBaseUrl,
+        endpointKind,
+        models: [],
+        error: probe.error,
+      };
+    }
+
+    const bodyText = await res.text().catch(() => "");
+    return {
+      valid: false,
+      baseUrl: cleanBaseUrl,
+      endpointKind,
+      models: [],
+      error: `Endpoint returned HTTP ${res.status}${bodyText ? `: ${bodyText.slice(0, 140)}` : ""}.`,
+    };
+  } catch (err) {
+    const isAbort = err instanceof Error && err.name === "AbortError";
+    return {
+      valid: false,
+      baseUrl: cleanBaseUrl,
+      endpointKind,
+      models: [],
+      error: isAbort
+        ? "Connection timed out after 12s. Check the endpoint URL."
+        : `Could not reach endpoint: ${err instanceof Error ? err.message : "Network error"}`,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
