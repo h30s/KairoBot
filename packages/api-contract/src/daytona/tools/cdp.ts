@@ -127,3 +127,92 @@ except Exception as e:
 PYEOF`;
 }
 
+function buildNavigatePyScript(url: string): string {
+  const urlJson = JSON.stringify(url);
+  return `python3 - <<'PYEOF'
+import base64, json, os, socket, struct, urllib.request
+from urllib.parse import urlparse
+
+def ws_send(ws_url, method, params):
+    u = urlparse(ws_url)
+    host = u.hostname or "127.0.0.1"
+    port = u.port or 9222
+    path = u.path + (("?" + u.query) if u.query else "")
+    s = socket.create_connection((host, port), timeout=5)
+    key = base64.b64encode(os.urandom(16)).decode()
+    s.sendall((
+        f"GET {path} HTTP/1.1\\r\\nHost: {host}:{port}\\r\\nUpgrade: websocket\\r\\n"
+        f"Connection: Upgrade\\r\\nSec-WebSocket-Key: {key}\\r\\nSec-WebSocket-Version: 13\\r\\n\\r\\n"
+    ).encode())
+    buf = b""
+    while b"\\r\\n\\r\\n" not in buf:
+        c = s.recv(4096)
+        if not c: break
+        buf += c
+    payload = json.dumps({"id": 1, "method": method, "params": params}).encode()
+    mask = os.urandom(4)
+    head = bytearray([0x81])
+    n = len(payload)
+    if n < 126: head.append(0x80 | n)
+    elif n < 65536: head.append(0x80 | 126); head.extend(struct.pack("!H", n))
+    else: head.append(0x80 | 127); head.extend(struct.pack("!Q", n))
+    head.extend(mask)
+    s.sendall(bytes(head) + bytes(b ^ mask[i % 4] for i, b in enumerate(payload)))
+    try:
+        s.recv(4096)
+    except Exception:
+        pass
+    s.close()
+
+try:
+    with urllib.request.urlopen("http://127.0.0.1:9222/json/list", timeout=2) as resp:
+        tabs = json.loads(resp.read().decode("utf-8", "replace"))
+    page = next((t for t in tabs if t.get("type") == "page"), None)
+    if page and page.get("webSocketDebuggerUrl"):
+        ws_send(page["webSocketDebuggerUrl"], "Page.navigate", {"url": ${urlJson}})
+        print("CDP_NAVIGATED")
+    else:
+        print("NO_CDP_TAB")
+except Exception:
+    print("NO_CDP")
+PYEOF`;
+}
+
+export async function navigateExistingCdpTab(
+  sandbox: Sandbox,
+  url: string,
+): Promise<boolean> {
+  try {
+    const res = await sandbox.process.run(buildNavigatePyScript(url), {
+      timeoutSeconds: 10,
+    });
+    return res.output?.includes("CDP_NAVIGATED") ?? false;
+  } catch {
+    return false;
+  }
+}
+
+export async function extractLiveBrowserPage(
+  sandbox: Sandbox,
+  maxChars = 8000,
+): Promise<LivePageContent | null> {
+  try {
+    const res = await sandbox.process.run(buildExtractPyScript(maxChars), {
+      timeoutSeconds: 15,
+    });
+    const raw = (res.output || "").trim();
+    const lastLine = raw.split("\n").pop() || "";
+    const parsed = JSON.parse(lastLine);
+    if (!parsed || parsed.error) {
+      return null;
+    }
+    return {
+      url: String(parsed.url || ""),
+      title: String(parsed.title || ""),
+      text: String(parsed.text || ""),
+      links: Array.isArray(parsed.links) ? parsed.links : [],
+    };
+  } catch {
+    return null;
+  }
+}
