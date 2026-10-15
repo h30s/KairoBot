@@ -113,3 +113,121 @@ export const apiKeysRoute = new Hono<Env>()
         }
       }
 
+      const check = await validateProviderConfig({
+        provider: slug,
+        baseUrl: resolvedBaseUrl,
+        apiKey: apiKeyToTest,
+        model: body.defaultModel,
+      });
+
+      if (!check.valid) {
+        return c.json(
+          {
+            error: check.error || "API validation failed. Config was not saved.",
+            validation: check,
+          },
+          400,
+        );
+      }
+    }
+
+    try {
+      const saved = await saveUserApiKey(user.id, {
+        provider: slug,
+        displayName: body.displayName?.trim() || slug,
+        baseUrl: resolvedBaseUrl,
+        defaultModel: body.defaultModel?.trim() || null,
+        apiKey: body.apiKey,
+      });
+      return c.json({ success: true, key: saved }, 200);
+    } catch (err) {
+      return c.json(
+        {
+          error:
+            err instanceof Error
+              ? err.message
+              : "Failed to encrypt and store provider config",
+        },
+        400,
+      );
+    }
+  })
+
+  .get("/tools", async (c) => {
+    const user = c.get("user");
+    const summary = await getToolKeySummary(user.id);
+    return c.json(summary);
+  })
+
+  .post("/tools/validate", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      provider?: string;
+      apiKey?: string;
+    };
+    const rawProvider = (body.provider ?? "").trim().toLowerCase();
+    if (!isToolKeyProvider(rawProvider)) {
+      return c.json(
+        { valid: false, error: "Provider must be 'daytona' or 'composio'." },
+        400,
+      );
+    }
+    const result = await validateToolKey(rawProvider, body.apiKey ?? "");
+    return c.json(result, result.valid ? 200 : 400);
+  })
+
+  .post("/tools", async (c) => {
+    const user = c.get("user");
+    const body = (await c.req.json().catch(() => ({}))) as {
+      provider?: string;
+      apiKey?: string;
+      region?: string;
+      image?: string;
+    };
+    const rawProvider = (body.provider ?? "").trim().toLowerCase();
+    if (!isToolKeyProvider(rawProvider)) {
+      return c.json(
+        { error: "Provider must be 'daytona' or 'composio'." },
+        400,
+      );
+    }
+    const apiKey = (body.apiKey ?? "").trim();
+    const check = await validateToolKey(rawProvider, apiKey);
+    if (!check.valid) {
+      return c.json(
+        { error: check.error || "API key validation failed.", validation: check },
+        400,
+      );
+    }
+    const saved = await saveToolKey(user.id, rawProvider, apiKey, {
+      region: body.region,
+      image: body.image,
+    });
+    const summary = await getToolKeySummary(user.id);
+    return c.json({
+      success: true,
+      key: saved,
+      validation: check,
+      summary,
+    });
+  })
+
+  .delete("/tools/:provider", async (c) => {
+    const user = c.get("user");
+    const rawProvider = c.req.param("provider").trim().toLowerCase();
+    if (!isToolKeyProvider(rawProvider)) {
+      return c.json(
+        { error: "Provider must be 'daytona' or 'composio'." },
+        400,
+      );
+    }
+    await removeToolKey(user.id, rawProvider);
+    const summary = await getToolKeySummary(user.id);
+    return c.json({ success: true, summary });
+  })
+
+  .delete("/:provider", async (c) => {
+    const user = c.get("user");
+    const provider = c.req.param("provider");
+    const result = await deleteUserApiKey(user.id, provider);
+    return c.json(result);
+  });
