@@ -138,3 +138,117 @@ export async function saveUserApiKey(userId: string, input: SaveProviderInput) {
     return updated;
   }
 
+  const [inserted] = await db
+    .insert(userApiKeys)
+    .values({
+      userId,
+      provider,
+      displayName: cleanDisplayName,
+      baseUrl: cleanBaseUrl,
+      defaultModel: cleanDefaultModel,
+      ...encryptedFields,
+    })
+    .returning(PUBLIC_KEY_COLUMNS);
+
+  await invalidateApiKeyCache(userId, provider);
+  return inserted;
+}
+
+export async function invalidateApiKeyCache(userId: string, provider?: string) {
+  try {
+    const redis = getRedis();
+    if (redis && provider) {
+      await redis.del(`apikey:${userId}:${provider}`);
+      await redis.del(`apiconfig:${userId}:${provider}`);
+    }
+  } catch {}
+}
+
+export async function deleteUserApiKey(userId: string, provider: string) {
+  await invalidateApiKeyCache(userId, provider);
+  await db
+    .delete(userApiKeys)
+    .where(
+      and(eq(userApiKeys.userId, userId), eq(userApiKeys.provider, provider)),
+    );
+  return { success: true };
+}
+
+export async function getDecryptedProviderConfig(
+  userId: string,
+  provider: string,
+): Promise<DecryptedProviderConfig | null> {
+  const [record] = await db
+    .select()
+    .from(userApiKeys)
+    .where(
+      and(eq(userApiKeys.userId, userId), eq(userApiKeys.provider, provider)),
+    );
+
+  if (!record) return null;
+
+  try {
+    const decrypted = decryptApiKey(
+      record.encryptedKey,
+      record.iv,
+      record.authTag,
+    );
+    return {
+      provider: record.provider,
+      displayName: record.displayName,
+      baseUrl: record.baseUrl,
+      defaultModel: record.defaultModel,
+      apiKey: decrypted === NO_KEY_SENTINEL ? null : decrypted,
+    };
+  } catch (err) {
+    console.error(
+      `Failed to decrypt API key for user ${userId} and provider ${provider}:`,
+      err,
+    );
+    return null;
+  }
+}
+
+export async function getDecryptedUserApiKey(
+  userId: string,
+  provider: string,
+): Promise<string | null> {
+  const cacheKey = `apikey:${userId}:${provider}`;
+
+  try {
+    const redis = getRedis();
+    if (redis) {
+      const cached = await redis.get<string>(cacheKey);
+      if (cached !== null) {
+        return cached === "__NONE__" ? null : cached;
+      }
+    }
+  } catch {}
+
+  const cfg = await getDecryptedProviderConfig(userId, provider);
+  const decrypted = cfg?.apiKey ?? null;
+
+  try {
+    const redis = getRedis();
+    if (redis) {
+      redis
+        .setex(cacheKey, CACHE_TTL_SECONDS, decrypted ?? "__NONE__")
+        .catch(() => {});
+    }
+  } catch {}
+
+  return decrypted;
+}
+
+export async function getApiKeyForModel(
+  userId: string,
+  modelString: string,
+): Promise<string | null> {
+  const provider = getProviderFromModel(modelString);
+  if (provider) {
+    const userKey = await getDecryptedUserApiKey(userId, provider);
+    if (userKey) return userKey;
+    return ENV_KEY_RESOLVERS[provider]?.() ?? null;
+  }
+  return null;
+}
