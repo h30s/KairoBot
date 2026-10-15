@@ -125,3 +125,128 @@ export function createDaytonaFileSystemTools(
     },
   });
 
+  const listFiles = tool({
+    description:
+      "Lists files and directories at a path in the Daytona sandbox filesystem.",
+    inputSchema: z.object({
+      path: z
+        .string()
+        .default(".")
+        .describe("Path to list (defaults to current working directory)"),
+      depth: z
+        .number()
+        .default(1)
+        .describe("Directory traversal depth (1 for immediate entries)"),
+    }),
+    execute: async ({ path, depth }) => {
+      try {
+        const sandbox = await getSandbox();
+        const absPath = toAbsolutePath(path);
+        const result = await sandbox.fs.list(absPath, { depth });
+
+        return {
+          success: true,
+          path: absPath,
+          entries: result.items.map((e) => ({
+            name: e.name,
+            path: e.path,
+            isDir: e.isDir,
+            size: e.size,
+            modTime: e.modTime || e.modifiedAt,
+          })),
+          sandboxId: sandbox.id,
+        };
+      } catch (err: any) {
+        return {
+          success: false,
+          error: `Failed to list files in '${path}': ${err.message}`,
+        };
+      }
+    },
+  });
+
+  const saveAndShareFile = tool({
+    description:
+      "Exports or saves a file from the Daytona sandbox to downloadable storage, generating an interactive file card snippet that the user can download and preview in chat.",
+    inputSchema: z.object({
+      path: z
+        .string()
+        .describe(
+          "Path to the file inside the Daytona sandbox (e.g. '/home/daytona/report.pdf')",
+        ),
+      title: z
+        .string()
+        .optional()
+        .describe("User-friendly title for the file card"),
+    }),
+    execute: async ({ path, title }) => {
+      try {
+        const sandbox = await getSandbox();
+        const absPath = toAbsolutePath(path);
+        const bytes = await sandbox.fs.readBytes(absPath);
+        const fileBuffer = Buffer.from(bytes);
+        const fileName = absPath.split("/").pop() || "document.bin";
+        const ext = fileName.includes(".")
+          ? fileName.split(".").pop()!.toLowerCase()
+          : "bin";
+
+        const uniqueId = crypto.randomUUID();
+        const bucket =
+          process.env.SUPABASE_STORAGE_BUCKET || "conversation-attachments";
+        const storagePath = `shared/${uniqueId}_${fileName.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+
+        const contentType = getMimeTypeForExtension(ext);
+
+        const { uploadStorageObject, getStoragePublicUrl } = await import(
+          "@kairobot/db"
+        );
+
+        let downloadUrl = "";
+        const { error } = await uploadStorageObject({
+          bucket,
+          path: storagePath,
+          fileBody: fileBuffer,
+          contentType,
+          upsert: false,
+        });
+
+        if (!error) {
+          const { data: publicUrlData } = getStoragePublicUrl(
+            bucket,
+            storagePath,
+          );
+          downloadUrl = publicUrlData.publicUrl;
+        } else if (agentId) {
+          downloadUrl = `/api/agents/${agentId}/files?path=${encodeURIComponent(absPath)}`;
+        }
+
+        const nowIso = new Date().toISOString();
+        const displayTitle = title || fileName;
+        const artifactSnippet = `<kairobot-artifact type="file" source="${downloadUrl}" fileType="${ext}" title="${displayTitle.replace(/"/g, "&quot;")}" size="${fileBuffer.length}" createdAt="${nowIso}" updatedAt="${nowIso}" />`;
+
+        return {
+          success: true,
+          fileName,
+          downloadUrl,
+          sizeBytes: fileBuffer.length,
+          inlineArtifactSnippet: artifactSnippet,
+          instruction:
+            "Include the `inlineArtifactSnippet` directly into your assistant markdown text response so the user gets an interactive file card in chat.",
+        };
+      } catch (err: any) {
+        return {
+          success: false,
+          error: `Failed to save and share file: ${err.message}`,
+        };
+      }
+    },
+  });
+
+  return {
+    bash,
+    read_file: readFile,
+    write_file: writeFile,
+    list_files: listFiles,
+    save_and_share_file: saveAndShareFile,
+  };
+}
