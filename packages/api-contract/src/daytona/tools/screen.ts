@@ -107,3 +107,100 @@ export function createDaytonaScreenTools(
     },
   });
 
+  const showScreen = tool({
+    description:
+      "Opens the live desktop preview sidebar in the user's interface so they can watch the live screen, view the desktop, or take over control. Call this when the user asks to see the screen (e.g. 'show me the screen', 'open live preview', 'let me watch').",
+    inputSchema: z.object({
+      reason: z
+        .string()
+        .optional()
+        .describe("Why the screen preview is being shown to the user"),
+    }),
+    execute: async ({ reason }) => {
+      try {
+        const sandbox = await getSandbox();
+        await sandbox.computerUse
+          .start({ resolution: { width: 1280, height: 720 } })
+          .catch(() => {});
+        const liveViewUrl = await getLiveView(sandbox);
+
+        return {
+          success: true,
+          message: `Live desktop screen opened for user: ${reason || "User requested screen view"}`,
+          liveViewUrl,
+          sandboxId: sandbox.id,
+        };
+      } catch (err: any) {
+        return {
+          success: false,
+          error: `Failed to show screen: ${err.message}`,
+        };
+      }
+    },
+  });
+
+  const takeScreenshot = tool({
+    description:
+      "Captures a visual screenshot of the current Daytona desktop screen, saves it, and returns an embeddable image URL (plus visible page text when a browser tab is open).",
+    inputSchema: z.object({}),
+    execute: async () => {
+      try {
+        const sandbox = await getSandbox();
+        await sandbox.computerUse
+          .start({ resolution: { width: 1280, height: 720 } })
+          .catch(() => {});
+        const liveViewUrl = await getLiveView(sandbox);
+
+        await new Promise((r) => setTimeout(r, 1000));
+
+        const [buffer, page] = await Promise.all([
+          captureDesktopFrame(sandbox),
+          extractLiveBrowserPage(sandbox, 4000),
+        ]);
+
+        if (!buffer) {
+          return {
+            success: false,
+            error:
+              "Failed to capture desktop screenshot: empty frame data returned or display connection interrupted",
+          };
+        }
+        const timestamp = Date.now();
+        const filePath = `/home/daytona/screenshots/screenshot_${timestamp}.jpg`;
+
+        await sandbox.fs.mkdir("/home/daytona/screenshots").catch(() => {});
+        await sandbox.fs.writeBytes(filePath, buffer).catch(() => {});
+
+        const imageUrl = await persistScreenshotBuffer(buffer, contextKey);
+
+        return {
+          success: true,
+          message: `Screenshot captured successfully.${imageUrl ? ` Image URL: ${imageUrl}. Embed in your chat message using markdown: ![Screenshot](${imageUrl})` : ` Saved to sandbox at ${filePath}`}`,
+          imageUrl,
+          filePath,
+          liveViewUrl,
+          ...(page
+            ? {
+                pageUrl: page.url,
+                pageTitle: page.title,
+                pageText: page.text,
+                links: page.links.slice(0, 10),
+              }
+            : {}),
+          sandboxId: sandbox.id,
+        };
+      } catch (err: any) {
+        return {
+          success: false,
+          error: `Screenshot failed: ${err.message}`,
+        };
+      }
+    },
+  });
+
+  return {
+    view_screen: viewScreen,
+    show_screen: showScreen,
+    take_screenshot: takeScreenshot,
+  };
+}
