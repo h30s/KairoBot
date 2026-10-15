@@ -92,3 +92,125 @@ export function createDaytonaInputTools(
     },
   });
 
+  const mouseMove = tool({
+    description:
+      "Moves the mouse cursor to specified desktop coordinates (x, y).",
+    inputSchema: z.object({
+      x: z.number().describe("Target X coordinate (0 to 1280)"),
+      y: z.number().describe("Target Y coordinate (0 to 720)"),
+    }),
+    execute: async ({ x, y }) => {
+      try {
+        const sandbox = await getSandbox();
+        await sandbox.computerUse
+          .start({ resolution: { width: 1280, height: 720 } })
+          .catch(() => {});
+        const liveViewUrl = await getLiveView(sandbox);
+        const res = await sandbox.computerUse.mouse.move({ x, y });
+
+        return {
+          success: true,
+          message: `Moved mouse cursor to (${res.x}, ${res.y})`,
+          x: res.x,
+          y: res.y,
+          liveViewUrl,
+          sandboxId: sandbox.id,
+        };
+      } catch (err: any) {
+        return {
+          success: false,
+          error: `Mouse move failed: ${err.message}`,
+        };
+      }
+    },
+  });
+
+  const mouseScroll = tool({
+    description:
+      "Scrolls the mouse wheel up or down at the specified screen coordinates.",
+    inputSchema: z.object({
+      direction: z.enum(["up", "down", "left", "right"]).default("down"),
+      amount: z.number().default(3).describe("Number of scroll ticks"),
+      x: z.number().default(640).describe("X coordinate to scroll at"),
+      y: z.number().default(360).describe("Y coordinate to scroll at"),
+    }),
+    execute: async ({ direction, amount, x, y }) => {
+      try {
+        const sandbox = await getSandbox();
+        await sandbox.computerUse
+          .start({ resolution: { width: 1280, height: 720 } })
+          .catch(() => {});
+        const liveViewUrl = await getLiveView(sandbox);
+        await sandbox.computerUse.mouse.scroll({
+          x,
+          y,
+          direction,
+          amount,
+        });
+
+        return {
+          success: true,
+          message: `Scrolled ${direction} by ${amount} ticks at (${x}, ${y})`,
+          liveViewUrl,
+          sandboxId: sandbox.id,
+        };
+      } catch (err: any) {
+        return {
+          success: false,
+          error: `Mouse scroll failed: ${err.message}`,
+        };
+      }
+    },
+  });
+
+  const keyboardType = tool({
+    description:
+      "Types text into the active focused window or input field in the Daytona desktop environment.",
+    inputSchema: z.object({
+      text: z.string().describe("The text string to type"),
+      pressEnter: z
+        .boolean()
+        .default(false)
+        .describe("Press Enter after typing the text"),
+      delayMs: z
+        .number()
+        .default(20)
+        .describe("Delay between key strokes in ms"),
+    }),
+    execute: async ({ text, pressEnter, delayMs }) => {
+      try {
+        const sandbox = await getSandbox();
+        await sandbox.computerUse
+          .start({ resolution: { width: 1280, height: 720 } })
+          .catch(() => {});
+        const liveViewUrl = await getLiveView(sandbox);
+        await sandbox.computerUse.keyboard.type({
+          text,
+          delaySeconds: Math.max(0, delayMs) / 1000,
+        });
+        if (pressEnter) {
+          await sandbox.computerUse.keyboard.key({ key: "enter" });
+        }
+
+        return {
+          success: true,
+          message: `Typed text into desktop (${text.length} characters)`,
+          liveViewUrl,
+          sandboxId: sandbox.id,
+        };
+      } catch (err: any) {
+        return {
+          success: false,
+          error: `Keyboard type failed: ${err.message}`,
+        };
+      }
+    },
+  });
+
+  return {
+    mouse_click: mouseClick,
+    mouse_move: mouseMove,
+    mouse_scroll: mouseScroll,
+    keyboard_type: keyboardType,
+  };
+}
