@@ -90,3 +90,98 @@ export async function searchMemories(
   return results;
 }
 
+export interface SetMemoryParams {
+  userId: string;
+  agentId: string;
+  key: string;
+  content: string;
+  category?: string;
+  metadata?: Record<string, unknown>;
+}
+
+export async function setMemory(params: SetMemoryParams): Promise<Memory> {
+  const {
+    userId,
+    agentId,
+    key,
+    content,
+    category = "general",
+    metadata,
+  } = params;
+
+  const [existing] = await db
+    .select()
+    .from(memories)
+    .where(
+      and(
+        eq(memories.userId, userId),
+        eq(memories.agentId, agentId),
+        eq(memories.key, key),
+      ),
+    );
+
+  let result: Memory;
+  if (existing) {
+    const [updated] = await db
+      .update(memories)
+      .set({
+        content,
+        category,
+        metadata: metadata ?? (existing.metadata as Record<string, unknown>),
+        updatedAt: new Date(),
+      })
+      .where(eq(memories.id, existing.id))
+      .returning();
+    if (!updated) {
+      throw new Error("Failed to update memory");
+    }
+    result = updated;
+  } else {
+    const [created] = await db
+      .insert(memories)
+      .values({
+        userId,
+        agentId,
+        key,
+        content,
+        category,
+        metadata: metadata ?? null,
+      })
+      .returning();
+    if (!created) {
+      throw new Error("Failed to create memory");
+    }
+    result = created;
+  }
+
+  await invalidateAgentMemoryCache(agentId);
+  return result;
+}
+
+export async function deleteMemory(
+  userId: string,
+  agentId: string,
+  keyOrId: string,
+): Promise<boolean> {
+  const isUuid =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      keyOrId,
+    );
+  const deleteFilter = isUuid
+    ? or(eq(memories.key, keyOrId), eq(memories.id, keyOrId))
+    : eq(memories.key, keyOrId);
+
+  const deleted = await db
+    .delete(memories)
+    .where(
+      and(
+        eq(memories.userId, userId),
+        eq(memories.agentId, agentId),
+        deleteFilter,
+      ),
+    )
+    .returning();
+
+  await invalidateAgentMemoryCache(agentId);
+  return deleted.length > 0;
+}
