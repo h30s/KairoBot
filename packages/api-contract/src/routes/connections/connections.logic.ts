@@ -108,3 +108,111 @@ export async function initiateConnection(userId: string, appName: string) {
     );
   }
 
+  const composio = new Composio({ apiKey });
+
+  let authConfigId: string | null = null;
+
+  try {
+    const listRes = await composio.authConfigs.list({
+      toolkit: appName.toLowerCase(),
+      showDisabled: false,
+    });
+    const configs = listRes.items || [];
+    const active = configs.find((c) => c.status === "ENABLED") ?? configs[0];
+    if (active?.id) {
+      authConfigId = active.id;
+    }
+  } catch {
+  }
+
+  if (!authConfigId) {
+    try {
+      const toolkit = (await composio.toolkits.get(
+        appName.toLowerCase(),
+      )) as any;
+      const authConfigs: any[] =
+        toolkit.authConfigDetails?.items ?? toolkit.authConfigDetails ?? [];
+      const isNoAuth =
+        toolkit.noAuth ||
+        toolkit.authScheme === "NO_AUTH" ||
+        authConfigs.some((c: any) => c.mode === "NO_AUTH");
+
+      if (isNoAuth) {
+        await db
+          .insert(connections)
+          .values({
+            userId,
+            provider: appName.toLowerCase(),
+            externalAccountId: `no_auth_${appName.toLowerCase()}`,
+            status: "active",
+            metadata: { noAuth: true, activatedAt: new Date().toISOString() },
+          })
+          .onConflictDoUpdate({
+            target: [
+              connections.userId,
+              connections.provider,
+              connections.externalAccountId,
+            ],
+            set: {
+              status: "active",
+              metadata: { noAuth: true, activatedAt: new Date().toISOString() },
+              updatedAt: new Date(),
+            },
+          });
+
+        return { redirectUrl: "/connections" };
+      }
+
+      const primaryConfig =
+        authConfigs.find((c: any) => c.status === "ENABLED") ?? authConfigs[0];
+      if (primaryConfig?.id) {
+        authConfigId = primaryConfig.id;
+      }
+    } catch {
+    }
+  }
+
+  if (!authConfigId) {
+    throw new Error(
+      `No active authentication configuration found for ${appName}. Please ensure ${appName} integration is enabled in Composio.`,
+    );
+  }
+
+  const linkResult = await composio.connectedAccounts.link(
+    userId,
+    authConfigId,
+  );
+  const redirectUrl = linkResult.redirectUrl ?? null;
+  const connectionRequestId = linkResult.id ?? null;
+
+  if (!redirectUrl) {
+    throw new Error(
+      `No redirect URL returned for ${appName}. The app may not support OAuth or may already be connected.`,
+    );
+  }
+
+  await db
+    .insert(connections)
+    .values({
+      userId,
+      provider: appName.toLowerCase(),
+      externalAccountId:
+        connectionRequestId ?? `${appName.toLowerCase()}_${Date.now()}`,
+      status: "disconnected",
+      metadata: { initiatedAt: new Date().toISOString() },
+    })
+    .onConflictDoUpdate({
+      target: [
+        connections.userId,
+        connections.provider,
+        connections.externalAccountId,
+      ],
+      set: {
+        status: "disconnected",
+        metadata: { initiatedAt: new Date().toISOString() },
+        updatedAt: new Date(),
+      },
+    });
+
+  return { redirectUrl };
+}
