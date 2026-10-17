@@ -75,3 +75,72 @@ export async function createAgentRun(
         }
       : (data.input ?? (data.clientContext ? { clientContext: data.clientContext } : null));
 
+  const [[run]] = await Promise.all([
+    db
+      .insert(runs)
+      .values({
+        userId,
+        agentId: agent.id,
+        conversationId,
+        status: "queued",
+        triggerType: "manual",
+        input: runInput,
+      })
+      .returning(),
+    conversationId && hasUserMessage
+      ? db
+          .insert(messages)
+          .values({
+            conversationId,
+            role: "user",
+            content: userContent,
+          })
+          .catch((err) => {
+            console.warn("Could not immediately persist user message:", err);
+            return null;
+          })
+      : Promise.resolve(null),
+  ]);
+
+  if (!run) {
+    return { error: "Failed to create run", status: 500 as const };
+  }
+
+  agentEventHub.publish(
+    agent.id,
+    {
+      type: "run_created",
+      run,
+    },
+    userId,
+  );
+
+  const directExecutor = getDirectRunExecutor();
+  if (directExecutor) {
+    directExecutor(run.id).catch((err) => {
+      console.error("Direct run execution error:", err);
+    });
+  } else {
+    try {
+      await tasks.trigger(
+        "agent-run",
+        { runId: run.id },
+        {
+          idempotencyKey: run.id,
+          tags: [run.id, userId],
+        },
+      );
+    } catch (err) {
+      console.warn("Could not dispatch Trigger.dev task for run:", run.id, err);
+    }
+  }
+
+  return {
+    run: {
+      id: run.id,
+      status: run.status,
+      conversationId: run.conversationId,
+    },
+    status: 201 as const,
+  };
+}
