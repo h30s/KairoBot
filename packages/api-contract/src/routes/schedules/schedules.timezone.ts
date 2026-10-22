@@ -84,3 +84,94 @@ export function normalizeTriggerTimezone(tz?: string | null): string {
   const cleaned = tz.trim();
   if (!cleaned) return "UTC";
 
+  const lower = cleaned.toLowerCase();
+
+  if (TIMEZONE_CANONICAL_MAP[lower]) {
+    return TIMEZONE_CANONICAL_MAP[lower]!;
+  }
+
+  const offsetMatch = cleaned.match(
+    /^(?:UTC|GMT)?\s*([+-])(\d{1,2})(?::?(\d{2}))?$/i,
+  );
+  if (offsetMatch) {
+    const sign = offsetMatch[1];
+    const hours = parseInt(offsetMatch[2] ?? "0", 10);
+    const minutes = parseInt(offsetMatch[3] ?? "0", 10);
+    const totalMinutes = (sign === "-" ? -1 : 1) * (hours * 60 + minutes);
+
+    switch (totalMinutes) {
+      case -480:
+        return "America/Los_Angeles";
+      case -420:
+        return "America/Denver";
+      case -360:
+        return "America/Chicago";
+      case -300:
+        return "America/New_York";
+      case -240:
+        return "America/Halifax";
+      case -180:
+        return "America/Sao_Paulo";
+      case 0:
+        return "UTC";
+      case 60:
+        return "Europe/Paris";
+      case 120:
+        return "Europe/Athens";
+      case 180:
+        return "Europe/Moscow";
+      case 210:
+        return "Asia/Tehran";
+      case 240:
+        return "Asia/Dubai";
+      case 270:
+        return "Asia/Kabul";
+      case 300:
+        return "Asia/Karachi";
+      case 330:
+        return "Asia/Calcutta";
+      case 345:
+        return "Asia/Katmandu";
+      case 360:
+        return "Asia/Dhaka";
+      case 390:
+        return "Asia/Yangon";
+      case 420:
+        return "Asia/Bangkok";
+      case 480:
+        return "Asia/Singapore";
+      case 540:
+        return "Asia/Tokyo";
+      case 570:
+        return "Australia/Adelaide";
+      case 600:
+        return "Australia/Sydney";
+      case 660:
+        return "Pacific/Guadalcanal";
+      case 720:
+        return "Pacific/Auckland"; // UTC+12
+    }
+  }
+
+  if (cleaned.includes("/")) {
+    const formatted = cleaned
+      .split("/")
+      .map((part) =>
+        part
+          .split("_")
+          .map(
+            (sub) => sub.charAt(0).toUpperCase() + sub.slice(1).toLowerCase(),
+          )
+          .join("_"),
+      )
+      .join("/");
+
+    const formattedLower = formatted.toLowerCase();
+    if (TIMEZONE_CANONICAL_MAP[formattedLower]) {
+      return TIMEZONE_CANONICAL_MAP[formattedLower]!;
+    }
+    return formatted;
+  }
+
+  return cleaned;
+}
