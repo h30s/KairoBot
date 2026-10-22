@@ -1,0 +1,23 @@
+{
+  "name": "@kairobot/api-client",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@kairobot/api-contract": "workspace:*",
+    "hono": "^4.13.13"
+  },
+  "devDependencies": {
+    "@kairobot/typescript-config": "workspace:*",
+    "@types/node": "^26.6.5",
+    "typescript": "^7.0.2"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}
