@@ -93,3 +93,98 @@ export function createDelegationTools(params: {
           .from(agents)
           .where(eq(agents.userId, userId));
 
+        const targetLower = targetAgent.trim().toLowerCase();
+        const match = allUserAgents.find((a) =>
+          isUuid
+            ? a.id.toLowerCase() === targetLower
+            : a.name.toLowerCase() === targetLower,
+        );
+
+        if (!match) {
+          return {
+            success: false,
+            error: `Target agent '${targetAgent}' not found in your workspace.`,
+          };
+        }
+
+        if (match.id === agentId) {
+          return {
+            success: false,
+            error: "Cannot delegate a task to yourself. Choose another agent.",
+          };
+        }
+
+        const [delegatedRun] = await db
+          .insert(runs)
+          .values({
+            userId,
+            agentId: match.id,
+            conversationId: null,
+            status: "queued",
+            triggerType: "event",
+            input: {
+              prompt: task,
+              delegatedFromAgentId: agentId,
+              delegationDepth: delegationDepth + 1,
+            },
+          })
+          .returning();
+
+        if (!delegatedRun) {
+          return {
+            success: false,
+            error: "Failed to create delegated agent run record.",
+          };
+        }
+
+        const result = await executeRun(delegatedRun.id);
+        const outputObj =
+          result && typeof result === "object" && "output" in result
+            ? (result.output as any)
+            : null;
+        const text =
+          typeof outputObj?.text === "string"
+            ? outputObj.text
+            : outputObj
+              ? JSON.stringify(outputObj)
+              : "";
+
+        if (result?.status === "completed") {
+          return {
+            success: true,
+            runId: delegatedRun.id,
+            agentId: match.id,
+            agentName: match.name,
+            status: result.status,
+            output: text,
+          };
+        }
+
+        return {
+          success: false,
+          runId: delegatedRun.id,
+          agentId: match.id,
+          agentName: match.name,
+          status: result?.status ?? "failed",
+          error:
+            (result && "error" in result && result.error) ||
+            "Delegated agent run did not complete successfully.",
+          output: text || undefined,
+        };
+      } catch (err) {
+        return {
+          success: false,
+          error:
+            err instanceof Error
+              ? err.message
+              : "Failed to delegate task to target agent",
+        };
+      }
+    },
+  });
+
+  return {
+    list_workspace_agents,
+    delegate_to_agent,
+  };
+}
