@@ -112,3 +112,96 @@ export async function compilePdfWithLib(
     y -= 20;
   }
 
+  const lines = content.split("\n");
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+
+    if (!trimmed) {
+      y -= lineHeight * 0.8;
+      continue;
+    }
+
+    const isH1 = rawLine.startsWith("# ");
+    const isH2 = rawLine.startsWith("## ");
+    const isH3 = rawLine.startsWith("### ");
+    const isBullet = /^\s*[-*•]\s+/.test(rawLine);
+    const isSubBullet = /^\s{2,}[-*•]\s+/.test(rawLine);
+
+    let cleanLine = cleanMarkdown(
+      rawLine.replace(/^#+\s*/, "").replace(/^\s*[-*•]\s+/, ""),
+    );
+
+    let currentFont = font;
+    let currentSize = fontSize;
+    let currentLineHeight = lineHeight;
+    let textColor = rgb(0.18, 0.2, 0.24);
+    let indent = margin;
+
+    if (isH1) {
+      currentFont = boldFont;
+      currentSize = 14;
+      currentLineHeight = 24;
+      textColor = rgb(0.08, 0.1, 0.16);
+      y -= 10;
+    } else if (isH2) {
+      currentFont = boldFont;
+      currentSize = 12;
+      currentLineHeight = 20;
+      textColor = rgb(0.12, 0.14, 0.2);
+      y -= 8;
+    } else if (isH3) {
+      currentFont = boldFont;
+      currentSize = 10.5;
+      currentLineHeight = 18;
+      textColor = rgb(0.15, 0.18, 0.25);
+      y -= 6;
+    } else if (isBullet) {
+      indent = margin + (isSubBullet ? 24 : 14);
+      cleanLine = `•  ${cleanLine}`;
+    }
+
+    const availableWidth = printableWidth - (indent - margin);
+    const words = cleanLine.split(" ");
+    let currentLine = "";
+
+    for (const word of words) {
+      const testLine = currentLine ? `${currentLine} ${word}` : word;
+      const textWidth = currentFont.widthOfTextAtSize(testLine, currentSize);
+      if (textWidth > availableWidth && currentLine) {
+        if (y < margin + currentLineHeight) {
+          page = doc.addPage([pageWidth, pageHeight]);
+          y = pageHeight - margin;
+        }
+        page.drawText(currentLine, {
+          x: indent,
+          y,
+          size: currentSize,
+          font: currentFont,
+          color: textColor,
+        });
+        y -= currentLineHeight;
+        currentLine = word;
+      } else {
+        currentLine = testLine;
+      }
+    }
+
+    if (currentLine) {
+      if (y < margin + currentLineHeight) {
+        page = doc.addPage([pageWidth, pageHeight]);
+        y = pageHeight - margin;
+      }
+      page.drawText(currentLine, {
+        x: indent,
+        y,
+        size: currentSize,
+        font: currentFont,
+        color: textColor,
+      });
+      y -= currentLineHeight;
+    }
+  }
+
+  const pdfBytes = await doc.save();
+  return Buffer.from(pdfBytes);
+}
