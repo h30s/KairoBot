@@ -108,3 +108,78 @@ export const parseDocument = tool({
           return numA - numB;
         });
 
+        const slides: Array<{ slideNumber: number; text: string }> = [];
+        const limitSlides = slideFiles.slice(0, maxPagesOrSheets);
+
+        for (const sf of limitSlides) {
+          const content = await zip.file(sf)?.async("string");
+          if (content) {
+            const matches = content.match(/<a:t>([^<]*)<\/a:t>/g) || [];
+            const slideText = matches
+              .map((tag) => tag.replace(/<\/?a:t>/g, "").trim())
+              .filter(Boolean)
+              .join(" ");
+
+            const slideNum = parseInt(sf.match(/slide(\d+)\.xml/)?.[1] || `${slides.length + 1}`, 10);
+            slides.push({
+              slideNumber: slideNum,
+              text: slideText,
+            });
+          }
+        }
+
+        return {
+          success: true,
+          type: "pptx",
+          fileName: effectiveName,
+          totalSlides: slideFiles.length,
+          slides,
+        };
+      }
+
+      if (ext === "xlsx" || ext === "xls" || ext === "csv") {
+        const xlsx = await import("xlsx");
+        const workbook = xlsx.read(buffer, { type: "buffer" });
+        const sheetNames = workbook.SheetNames.slice(0, maxPagesOrSheets);
+
+        const sheetsData: Record<string, { rowsCount: number; previewRows: any[]; csv: string }> = {};
+
+        for (const name of sheetNames) {
+          const sheet = workbook.Sheets[name];
+          if (!sheet) continue;
+          const rows = xlsx.utils.sheet_to_json(sheet, { header: 1 }) as any[][];
+          const csv = xlsx.utils.sheet_to_csv(sheet);
+          sheetsData[name] = {
+            rowsCount: rows.length,
+            previewRows: rows.slice(0, 30),
+            csv: csv.slice(0, 50000),
+          };
+        }
+
+        return {
+          success: true,
+          type: "spreadsheet",
+          fileName: effectiveName,
+          totalSheets: workbook.SheetNames.length,
+          sheetNames: workbook.SheetNames,
+          sheets: sheetsData,
+        };
+      }
+
+      const textContent = buffer.toString("utf-8");
+      return {
+        success: true,
+        type: "text",
+        fileName: effectiveName,
+        text: textContent.slice(0, 100000),
+        sizeBytes: buffer.length,
+        truncated: textContent.length > 100000,
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: `Failed to parse document: ${err?.message || String(err)}`,
+      };
+    }
+  },
+});
