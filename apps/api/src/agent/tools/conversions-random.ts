@@ -88,3 +88,92 @@ export const unitConverter = tool({
       return { value, from, to, result: Number(result.toFixed(4)) };
     }
 
+    const dataToBytes: Record<string, number> = {
+      b: 1,
+      byte: 1,
+      bytes: 1,
+      kb: 1024,
+      mb: 1024 ** 2,
+      gb: 1024 ** 3,
+      tb: 1024 ** 4,
+    };
+
+    if (dataToBytes[f] && dataToBytes[t]) {
+      const bytes = value * dataToBytes[f];
+      const result = bytes / dataToBytes[t];
+      return { value, from, to, result: Number(result.toFixed(4)) };
+    }
+
+    return {
+      error: `Unsupported unit conversion between '${from}' and '${to}'`,
+    };
+  },
+});
+
+export const randomGenerator = tool({
+  description:
+    "Generate random numbers in a range, select random choices from a list, roll dice, shuffle arrays, or flip a coin.",
+  inputSchema: z.object({
+    type: z
+      .enum(["number", "choice", "coin", "dice", "shuffle"])
+      .describe("Kind of random generation"),
+    min: z
+      .number()
+      .optional()
+      .describe("Minimum number for 'number' range (default 1)"),
+    max: z
+      .number()
+      .optional()
+      .describe("Maximum number for 'number' range (default 100)"),
+    options: z
+      .array(z.string())
+      .optional()
+      .describe("List of choices for 'choice' or array to 'shuffle'"),
+    diceCount: z.number().int().min(1).max(10).optional().default(1),
+    diceSides: z.number().int().min(2).max(100).optional().default(6),
+  }),
+  execute: async ({
+    type,
+    min = 1,
+    max = 100,
+    options = [],
+    diceCount = 1,
+    diceSides = 6,
+  }) => {
+    switch (type) {
+      case "number": {
+        const val = Math.floor(Math.random() * (max - min + 1)) + min;
+        return { type, min, max, result: val };
+      }
+      case "coin": {
+        const flip = Math.random() < 0.5 ? "heads" : "tails";
+        return { type, result: flip };
+      }
+      case "dice": {
+        const rolls = Array.from(
+          { length: diceCount },
+          () => Math.floor(Math.random() * diceSides) + 1,
+        );
+        const total = rolls.reduce((a, b) => a + b, 0);
+        return { type, diceCount, diceSides, rolls, total };
+      }
+      case "choice": {
+        if (!options.length) {
+          return { error: "Please provide 'options' array for random choice." };
+        }
+        const picked = options[Math.floor(Math.random() * options.length)];
+        return { type, picked, from: options };
+      }
+      case "shuffle": {
+        const arr = [...options];
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const temp = arr[i]!;
+          arr[i] = arr[j]!;
+          arr[j] = temp;
+        }
+        return { type, shuffled: arr };
+      }
+    }
+  },
+});
