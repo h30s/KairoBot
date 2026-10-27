@@ -72,3 +72,75 @@ export function createChatHistoryTool(conversationId?: string | null) {
         }
       }
 
+      const conditions = [eq(messages.conversationId, conversationId)];
+
+      if (role) {
+        conditions.push(eq(messages.role, role));
+      }
+
+      const orderClause =
+        order === "asc" ? asc(messages.createdAt) : desc(messages.createdAt);
+
+      const dbRows = await db
+        .select({
+          id: messages.id,
+          role: messages.role,
+          content: messages.content,
+          createdAt: messages.createdAt,
+        })
+        .from(messages)
+        .where(and(...conditions))
+        .orderBy(orderClause)
+        .limit(clampedLimit)
+        .offset(offset);
+
+      let filteredRows = dbRows;
+      if (query?.trim()) {
+        const q = query.toLowerCase();
+        filteredRows = dbRows.filter((row) => {
+          const contentObj = row.content as Record<string, unknown> | null;
+          const text =
+            typeof row.content === "string"
+              ? row.content
+              : (contentObj?.text as string) || JSON.stringify(row.content);
+          return text.toLowerCase().includes(q);
+        });
+      }
+
+      const formatted = filteredRows.map((msg) => {
+        let textContent = "";
+        if (typeof msg.content === "string") {
+          textContent = msg.content;
+        } else if (msg.content && typeof msg.content === "object") {
+          const c = msg.content as Record<string, unknown>;
+          textContent =
+            (c.text as string) ||
+            (c.prompt as string) ||
+            JSON.stringify(msg.content);
+        }
+
+        return {
+          id: msg.id,
+          role: msg.role,
+          text: textContent,
+          createdAt: msg.createdAt,
+        };
+      });
+
+      const response = {
+        success: true,
+        count: formatted.length,
+        conversationId,
+        messages: formatted,
+      };
+
+      if (!query && redis) {
+        await redis
+          .set(cacheKey, JSON.stringify(response), { ex: CHAT_MSG_TTL })
+          .catch(() => {});
+      }
+
+      return response;
+    },
+  });
+}
