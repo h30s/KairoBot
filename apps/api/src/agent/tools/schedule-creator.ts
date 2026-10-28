@@ -109,3 +109,127 @@ export function createScheduleTool(
             window: "0m",
           });
 
+          if (triggerSched?.id) {
+            await db
+              .update(schedules)
+              .set({ triggerScheduleId: triggerSched.id })
+              .where(eq(schedules.id, schedule.id));
+            schedule.triggerScheduleId = triggerSched.id;
+          }
+        } catch (triggerErr) {
+          console.warn(
+            "Could not register recurring schedule with Trigger.dev:",
+            triggerErr,
+          );
+        }
+
+        return {
+          scheduleId: schedule.id,
+          name: schedule.name,
+          type: "recurring",
+          cronExpression: schedule.cronExpression,
+          timezone: schedule.timezone,
+          status: schedule.status,
+          message: `Recurring schedule '${name}' set. It will execute with cron '${cron}' in timezone ${schedule.timezone}.`,
+        };
+      }
+
+      let computedDelaySeconds = delaySeconds;
+
+      if (type === "timestamp" || runAt) {
+        if (!runAt) {
+          throw new Error(
+            "Missing 'runAt' ISO timestamp for timestamp schedule",
+          );
+        }
+        const targetTime = new Date(runAt).getTime();
+        const now = Date.now();
+        const diffMs = targetTime - now;
+        computedDelaySeconds = Math.max(1, Math.round(diffMs / 1000));
+      }
+
+      if (!computedDelaySeconds || computedDelaySeconds <= 0) {
+        computedDelaySeconds = 60;
+      }
+
+      const [newRun] = await db
+        .insert(runs)
+        .values({
+          userId,
+          agentId,
+          conversationId: conversationId ?? null,
+          status: "queued",
+          triggerType: "schedule",
+          input: {
+            prompt,
+            scheduledTaskName: name,
+            scheduledFor: new Date(
+              Date.now() + computedDelaySeconds * 1000,
+            ).toISOString(),
+          },
+        })
+        .returning();
+
+      if (!newRun) {
+        throw new Error("Failed to queue scheduled run");
+      }
+
+      agentEventHub.publish(agentId, {
+        type: "schedule_updated",
+        scheduleId: newRun.id,
+        action: "created",
+      });
+
+      try {
+        await tasks.trigger(
+          "agent-run",
+          { runId: newRun.id },
+          {
+            delay: `${computedDelaySeconds}s`,
+            idempotencyKey: newRun.id,
+            tags: [newRun.id, userId],
+          },
+        );
+      } catch (triggerErr) {
+        console.warn(
+          "Could not dispatch delayed Trigger.dev task:",
+          triggerErr,
+        );
+      }
+
+      if (computedDelaySeconds <= 30) {
+        setTimeout(async () => {
+          try {
+            const directExecutor = getDirectRunExecutor();
+            if (directExecutor) {
+              await directExecutor(newRun.id);
+            }
+          } catch (err) {
+            console.warn(
+              `[schedule-creator] Immediate timer failed for run ${newRun.id}:`,
+              err,
+            );
+          }
+        }, computedDelaySeconds * 1000);
+      }
+
+      const durationStr =
+        computedDelaySeconds < 60
+          ? `${computedDelaySeconds} second${computedDelaySeconds === 1 ? "" : "s"}`
+          : computedDelaySeconds < 3600
+            ? `${Math.round(computedDelaySeconds / 60)} minute${Math.round(computedDelaySeconds / 60) === 1 ? "" : "s"}`
+            : `${(computedDelaySeconds / 3600).toFixed(1)} hours`;
+
+      return {
+        runId: newRun.id,
+        name,
+        type: "delay",
+        delaySeconds: computedDelaySeconds,
+        executesAt: new Date(
+          Date.now() + computedDelaySeconds * 1000,
+        ).toISOString(),
+        message: `Scheduled reminder '${name}' successfully set for ${durationStr} from now. I will trigger and perform this task automatically.`,
+      };
+    },
+  });
+}
