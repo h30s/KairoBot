@@ -119,3 +119,106 @@ export async function handleModifyAction(params: {
       computedDelaySeconds = Math.max(1, Math.round((targetTime - now) / 1000));
     }
 
+    const updatedName = newName ?? oldInput.scheduledTaskName ?? "Reminder";
+    const updatedPrompt = newPrompt ?? oldInput.prompt ?? "";
+    const updatedScheduledFor = computedDelaySeconds
+      ? new Date(Date.now() + computedDelaySeconds * 1000).toISOString()
+      : (oldInput.scheduledFor ?? new Date().toISOString());
+
+    const newInput = {
+      ...oldInput,
+      scheduledTaskName: updatedName,
+      prompt: updatedPrompt,
+      scheduledFor: updatedScheduledFor,
+    };
+
+    if (computedDelaySeconds && computedDelaySeconds > 0) {
+      try {
+        await triggerRuns.cancel(targetRun.id);
+      } catch {}
+
+      try {
+        await tasks.trigger(
+          "agent-run",
+          { runId: targetRun.id },
+          {
+            delay: `${computedDelaySeconds}s`,
+            idempotencyKey: `${targetRun.id}-${Date.now()}`,
+            tags: [targetRun.id, userId],
+          },
+        );
+      } catch (triggerErr) {
+        console.warn("Could not dispatch modified Trigger.dev task:", triggerErr);
+      }
+    }
+
+    await db
+      .update(runs)
+      .set({ input: newInput })
+      .where(eq(runs.id, targetRun.id));
+
+    agentEventHub.publish(agentId, {
+      type: "schedule_updated",
+      scheduleId: targetRun.id,
+      action: "updated",
+    });
+
+    return {
+      success: true,
+      type: "delayed_reminder",
+      taskId: targetRun.id,
+      name: updatedName,
+      prompt: updatedPrompt,
+      scheduledFor: updatedScheduledFor,
+      message: `Reminder '${updatedName}' has been updated successfully.`,
+    };
+  }
+
+  if (targetSchedule) {
+    const updatedName = newName ?? targetSchedule.name;
+    const updatedPrompt = newPrompt ?? targetSchedule.prompt;
+    const updatedCron = cronExpression ?? targetSchedule.cronExpression;
+    const updatedTz = timezone
+      ? normalizeTriggerTimezone(timezone)
+      : targetSchedule.timezone;
+
+    await db
+      .update(schedules)
+      .set({
+        name: updatedName,
+        prompt: updatedPrompt,
+        cronExpression: updatedCron,
+        timezone: updatedTz,
+        updatedAt: new Date(),
+      })
+      .where(eq(schedules.id, targetSchedule.id));
+
+    agentEventHub.publish(agentId, {
+      type: "schedule_updated",
+      scheduleId: targetSchedule.id,
+      action: "updated",
+    });
+
+    if (targetSchedule.triggerScheduleId && (cronExpression || timezone)) {
+      triggerSchedules
+        .update(targetSchedule.triggerScheduleId, {
+          task: "scheduled-agent-task",
+          cron: updatedCron,
+          timezone: updatedTz,
+        })
+        .catch(() => {});
+    }
+
+    return {
+      success: true,
+      type: "recurring_schedule",
+      scheduleId: targetSchedule.id,
+      name: updatedName,
+      cronExpression: updatedCron,
+      timezone: updatedTz,
+      message: `Recurring schedule '${updatedName}' has been updated to cron '${updatedCron}' (${updatedTz}).`,
+    };
+  }
+
+  return { success: false, error: "Modification failed" };
+}
