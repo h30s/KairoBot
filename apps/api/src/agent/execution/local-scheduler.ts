@@ -80,3 +80,93 @@ async function pollOneOffRuns() {
   }
 }
 
+async function pollRecurringSchedules(now: Date, hasTriggerKey: boolean) {
+  const activeSchedules = await db
+    .select()
+    .from(schedules)
+    .where(eq(schedules.status, "active"));
+
+  for (const sched of activeSchedules) {
+    if (hasTriggerKey && sched.triggerScheduleId) continue;
+
+    const { matches, minuteKey } = cronMatchesDate(
+      sched.cronExpression,
+      now,
+      sched.timezone || "UTC",
+    );
+    if (!matches) continue;
+
+    const dedupeKey = `${sched.id}:${minuteKey}`;
+    if (firedKeys.has(dedupeKey)) continue;
+    markFired(dedupeKey);
+
+    void (async () => {
+      try {
+        const [newRun] = await db
+          .insert(runs)
+          .values({
+            userId: sched.userId,
+            agentId: sched.agentId,
+            conversationId: sched.conversationId ?? null,
+            status: "queued",
+            triggerType: "schedule",
+            input: {
+              prompt: sched.prompt,
+              scheduledTaskName: sched.name,
+              scheduledFor: now.toISOString(),
+              recurringScheduleId: sched.id,
+            },
+          })
+          .returning();
+
+        if (!newRun) return;
+
+        agentEventHub.publish(sched.agentId, {
+          type: "schedule_fired",
+          scheduleId: sched.id,
+          runId: newRun.id,
+          name: sched.name,
+        });
+
+        console.log(
+          `[local-scheduler] Fired '${sched.name}' (${sched.cronExpression}) -> run ${newRun.id}`,
+        );
+
+        await runAndPublish(sched.agentId, newRun.id, newRun.conversationId);
+      } catch (err) {
+        console.error(
+          `[local-scheduler] Error executing schedule '${sched.name}' (${sched.id}):`,
+          err,
+        );
+      }
+    })();
+  }
+}
+
+async function runSchedulerTick() {
+  if (g.__kairobotSchedulerTicking) return;
+  g.__kairobotSchedulerTicking = true;
+
+  try {
+    const now = new Date();
+    const hasTriggerKey = Boolean(process.env.TRIGGER_SECRET_KEY);
+    await pollOneOffRuns();
+    await pollRecurringSchedules(now, hasTriggerKey);
+  } catch (err) {
+    console.error("[local-scheduler] Tick error:", err);
+  } finally {
+    g.__kairobotSchedulerTicking = false;
+  }
+}
+
+export function initLocalScheduler() {
+  if (g.__kairobotLocalSchedulerTimer) {
+    clearInterval(g.__kairobotLocalSchedulerTimer);
+  }
+
+  console.log("[local-scheduler] Built-in recurring cron scheduler started");
+
+  g.__kairobotLocalSchedulerTimer = setInterval(() => {
+    void runSchedulerTick();
+  }, 15_000);
+}
