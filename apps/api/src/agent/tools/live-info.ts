@@ -111,3 +111,117 @@ export const getWeather = tool({
   },
 });
 
+export const wikipediaSearch = tool({
+  description:
+    "Search Wikipedia for articles, facts, history, biographies, concepts, or encyclopedic knowledge and retrieve page summaries and links.",
+  inputSchema: z.object({
+    query: z.string().min(1).describe("Search topic or concept on Wikipedia"),
+  }),
+  execute: async ({ query }) => {
+    try {
+      const searchUrl = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(
+        query,
+      )}&limit=3&namespace=0&format=json`;
+      const res = await fetch(searchUrl, {
+        headers: { "User-Agent": "KairoBot/1.0" },
+      });
+      if (!res.ok) {
+        return { error: "Failed to connect to Wikipedia" };
+      }
+      const data = (await res.json()) as [string, string[], string[], string[]];
+      const titles = data[1] ?? [];
+      const descriptions = data[2] ?? [];
+      const urls = data[3] ?? [];
+
+      if (!titles.length || !titles[0]) {
+        return { query, result: "No matching Wikipedia articles found." };
+      }
+
+      const summaryUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(
+        titles[0],
+      )}`;
+      const summaryRes = await fetch(summaryUrl, {
+        headers: { "User-Agent": "KairoBot/1.0" },
+      });
+
+      let fullExtract = "";
+      if (summaryRes.ok) {
+        const summaryData = (await summaryRes.json()) as any;
+        fullExtract = summaryData.extract || "";
+      }
+
+      return {
+        title: titles[0],
+        summary: fullExtract || descriptions[0] || "Summary unavailable",
+        url: urls[0],
+        related: titles.slice(1).map((t, idx) => ({
+          title: t,
+          url: urls[idx + 1],
+        })),
+      };
+    } catch (err) {
+      return {
+        error: err instanceof Error ? err.message : "Wikipedia lookup failed",
+      };
+    }
+  },
+});
+
+export const currencyConverter = tool({
+  description:
+    "Get live exchange rates and convert monetary amounts between global fiat currencies (e.g. USD, EUR, INR, GBP, JPY, CAD, AUD, CHF, CNY).",
+  inputSchema: z.object({
+    amount: z.number().positive().describe("The numeric amount to convert"),
+    from: z
+      .string()
+      .length(3)
+      .describe("3-letter base currency code, e.g. 'USD', 'EUR', 'INR'"),
+    to: z
+      .string()
+      .length(3)
+      .describe("3-letter target currency code, e.g. 'INR', 'EUR', 'GBP'"),
+  }),
+  execute: async ({ amount, from, to }) => {
+    try {
+      const base = from.toUpperCase();
+      const target = to.toUpperCase();
+      const res = await fetch(`https://open.er-api.com/v6/latest/${base}`);
+      if (!res.ok) {
+        return { error: `Failed to fetch exchange rates for ${base}` };
+      }
+      const data = (await res.json()) as {
+        result: string;
+        rates?: Record<string, number>;
+        time_last_update_utc?: string;
+      };
+
+      if (data.result !== "success" || !data.rates) {
+        return {
+          error: `Currency code '${base}' not supported or rate unavailable.`,
+        };
+      }
+
+      const rate = data.rates[target];
+      if (rate === undefined) {
+        return {
+          error: `Target currency '${target}' not found in exchange rates.`,
+        };
+      }
+
+      const converted = Number((amount * rate).toFixed(4));
+      return {
+        amount,
+        from: base,
+        to: target,
+        rate,
+        converted,
+        lastUpdated: data.time_last_update_utc,
+      };
+    } catch (err) {
+      return {
+        error:
+          err instanceof Error ? err.message : "Currency conversion failed",
+      };
+    }
+  },
+});
