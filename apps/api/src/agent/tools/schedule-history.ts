@@ -71,3 +71,77 @@ export function getTaskHistoryTool(userId: string, agentId: string) {
         .orderBy(desc(runs.createdAt))
         .limit(Math.min(50, Math.max(1, limit ?? 20)));
 
+      const normalize = (s?: string | null) => (s ?? "").trim().toLowerCase();
+      const filterName = normalize(taskName);
+
+      const filteredRuns = filterName
+        ? pastRuns.filter((r) => {
+            const inp = (r.input as any) ?? {};
+            const name = normalize(inp.scheduledTaskName);
+            const prompt = normalize(inp.prompt);
+            return name.includes(filterName) || prompt.includes(filterName);
+          })
+        : pastRuns;
+
+      const formatted = filteredRuns.map((r) => {
+        const inp = (r.input as any) ?? {};
+        const out = (r.output as any) ?? {};
+        const outText =
+          typeof out?.text === "string"
+            ? out.text
+            : typeof out === "string"
+              ? out
+              : "";
+        const durationSeconds =
+          r.startedAt && r.completedAt
+            ? Math.max(
+                0,
+                Math.round(
+                  (new Date(r.completedAt).getTime() -
+                    new Date(r.startedAt).getTime()) /
+                    1000,
+                ),
+              )
+            : null;
+
+        return {
+          runId: r.id,
+          taskName: inp.scheduledTaskName ?? "Scheduled Task",
+          prompt: inp.prompt ?? (typeof inp === "string" ? inp : ""),
+          status: r.status,
+          startedAt: r.startedAt?.toISOString() ?? null,
+          completedAt: r.completedAt?.toISOString() ?? null,
+          durationSeconds,
+          outputPreview:
+            outText.length > 300 ? `${outText.slice(0, 300)}...` : outText,
+          fullOutput: outText,
+          error: r.error ?? null,
+        };
+      });
+
+      const totalRuns = formatted.length;
+      const completedCount = formatted.filter(
+        (f) => f.status === "completed",
+      ).length;
+      const failedCount = formatted.filter((f) => f.status === "failed").length;
+
+      let summaryMessage = "";
+      const lastRun = formatted[0];
+      if (!lastRun) {
+        summaryMessage = "No scheduled task execution records found.";
+      } else {
+        summaryMessage =
+          `Found ${totalRuns} scheduled execution(s): ${completedCount} completed successfully, ${failedCount} failed. ` +
+          `The most recent task was '${lastRun.taskName}' which ${lastRun.status} at ${lastRun.completedAt ?? lastRun.startedAt ?? "unknown time"}.`;
+      }
+
+      return {
+        totalExecutedCount: totalRuns,
+        completedCount,
+        failedCount,
+        executions: formatted,
+        summary: summaryMessage,
+      };
+    },
+  });
+}
