@@ -108,3 +108,86 @@ export async function handleListAction(userId: string, agentId: string) {
   };
 }
 
+export async function handleHistoryAction(
+  userId: string,
+  agentId: string,
+  searchTarget: string,
+) {
+  const pastRuns = await db
+    .select({
+      id: runs.id,
+      status: runs.status,
+      triggerType: runs.triggerType,
+      input: runs.input,
+      output: runs.output,
+      error: runs.error,
+      startedAt: runs.startedAt,
+      completedAt: runs.completedAt,
+      createdAt: runs.createdAt,
+    })
+    .from(runs)
+    .where(
+      and(
+        eq(runs.userId, userId),
+        eq(runs.agentId, agentId),
+        eq(runs.triggerType, "schedule"),
+      ),
+    )
+    .orderBy(desc(runs.createdAt))
+    .limit(20);
+
+  const normalize = (s?: string | null) => (s ?? "").trim().toLowerCase();
+  const filtered = searchTarget
+    ? pastRuns.filter((r) => {
+        const inp = (r.input as any) ?? {};
+        const name = normalize(inp.scheduledTaskName);
+        const prompt = normalize(inp.prompt);
+        return name.includes(searchTarget) || prompt.includes(searchTarget);
+      })
+    : pastRuns;
+
+  const formattedHistory = filtered.map((r) => {
+    const inp = (r.input as any) ?? {};
+    const out = (r.output as any) ?? {};
+    const outText =
+      typeof out?.text === "string" ? out.text : typeof out === "string" ? out : "";
+    const duration =
+      r.startedAt && r.completedAt
+        ? Math.max(
+            0,
+            Math.round(
+              (new Date(r.completedAt).getTime() -
+                new Date(r.startedAt).getTime()) /
+                1000,
+            ),
+          )
+        : null;
+    return {
+      runId: r.id,
+      name: inp.scheduledTaskName ?? "Scheduled Task",
+      prompt: inp.prompt ?? (typeof inp === "string" ? inp : ""),
+      status: r.status,
+      startedAt: r.startedAt?.toISOString() ?? null,
+      completedAt: r.completedAt?.toISOString() ?? null,
+      durationSeconds: duration,
+      output: outText.length > 400 ? `${outText.slice(0, 400)}...` : outText,
+      error: r.error ?? null,
+    };
+  });
+
+  const completedCount = formattedHistory.filter(
+    (f) => f.status === "completed",
+  ).length;
+  const failedCount = formattedHistory.filter((f) => f.status === "failed").length;
+
+  return {
+    totalRanCount: formattedHistory.length,
+    completedCount,
+    failedCount,
+    history: formattedHistory,
+    message:
+      formattedHistory.length === 0
+        ? "No scheduled tasks or reminders have run yet."
+        : `Found ${formattedHistory.length} executed scheduled task(s): ${completedCount} completed successfully, ${failedCount} failed.`,
+  };
+}
