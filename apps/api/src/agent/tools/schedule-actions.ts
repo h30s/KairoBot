@@ -76,3 +76,86 @@ export async function handleCancelAction(
         ),
       );
 
+    const matchedRun = queuedRuns.find((r) => {
+      const inp = (r.input as any) ?? {};
+      const name = normalize(inp.scheduledTaskName);
+      const prompt = normalize(inp.prompt);
+      return (
+        name.includes(searchTarget) ||
+        searchTarget.includes(name) ||
+        prompt.includes(searchTarget)
+      );
+    });
+
+    if (matchedRun) {
+      await db
+        .update(runs)
+        .set({ status: "cancelled", completedAt: new Date() })
+        .where(eq(runs.id, matchedRun.id));
+
+      try {
+        await triggerRuns.cancel(matchedRun.id);
+      } catch {}
+
+      const inp = (matchedRun.input as any) ?? {};
+      agentEventHub.publish(agentId, {
+        type: "schedule_updated",
+        scheduleId: matchedRun.id,
+        action: "deleted",
+      });
+      return {
+        success: true,
+        type: "delayed_reminder",
+        cancelledId: matchedRun.id,
+        name: inp.scheduledTaskName ?? "Reminder",
+        message: `Queued reminder '${inp.scheduledTaskName ?? searchTarget}' has been successfully cancelled.`,
+      };
+    }
+
+    const activeSchedules = await db
+      .select()
+      .from(schedules)
+      .where(
+        and(
+          eq(schedules.userId, userId),
+          eq(schedules.agentId, agentId),
+          eq(schedules.status, "active"),
+        ),
+      );
+
+    const matchedSchedule = activeSchedules.find((s) => {
+      const name = normalize(s.name);
+      const prompt = normalize(s.prompt);
+      return (
+        name.includes(searchTarget) ||
+        searchTarget.includes(name) ||
+        prompt.includes(searchTarget)
+      );
+    });
+
+    if (matchedSchedule) {
+      if (matchedSchedule.triggerScheduleId) {
+        triggerSchedules.del(matchedSchedule.triggerScheduleId).catch(() => {});
+      }
+      await db.delete(schedules).where(eq(schedules.id, matchedSchedule.id));
+
+      agentEventHub.publish(agentId, {
+        type: "schedule_updated",
+        scheduleId: matchedSchedule.id,
+        action: "deleted",
+      });
+      return {
+        success: true,
+        type: "recurring_schedule",
+        cancelledId: matchedSchedule.id,
+        name: matchedSchedule.name,
+        message: `Recurring schedule '${matchedSchedule.name}' has been successfully cancelled.`,
+      };
+    }
+  }
+
+  return {
+    success: false,
+    error: `Could not find any active reminder or schedule matching '${taskId ?? searchTarget}'. Call with action 'list' to see all active tasks.`,
+  };
+}
