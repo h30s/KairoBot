@@ -84,3 +84,88 @@ export async function searchDuckDuckGoLite(
   });
   if (!response.ok) return [];
 
+  const html = await response.text();
+  const results: SearchResult[] = [];
+  const linkRegex =
+    /<a\s+[^>]*href=["']([^"']+)["'][^>]*class=["']result-link["'][^>]*>([\s\S]*?)<\/a>/gi;
+  const snippetRegex =
+    /<td\s+class=["']result-snippet["'][^>]*>([\s\S]*?)<\/td>/gi;
+
+  const links = [...html.matchAll(linkRegex)];
+  const snippets = [...html.matchAll(snippetRegex)];
+
+  for (let i = 0; i < links.length && results.length < maxResults; i++) {
+    const linkMatch = links[i];
+    if (!linkMatch) continue;
+    let url = linkMatch[1] ?? "";
+    if (url.includes("uddg=")) {
+      const match = url.match(/uddg=([^&]+)/);
+      if (match?.[1]) url = decodeURIComponent(match[1]);
+    }
+    const title = stripHtml(linkMatch[2] ?? "");
+    const snippet = stripHtml(snippets[i]?.[1] ?? "");
+    if (title && url) {
+      results.push({ title, snippet, link: url });
+    }
+  }
+  return results;
+}
+
+export async function searchBrave(
+  query: string,
+  maxResults: number,
+): Promise<SearchResult[]> {
+  const response = await fetch(
+    `https://search.brave.com/search?q=${encodeURIComponent(query)}`,
+    { headers: browserHeaders() },
+  );
+  if (!response.ok) return [];
+
+  const html = await response.text();
+  const results: SearchResult[] = [];
+  const titleMatches = [
+    ...html.matchAll(
+      /<a\s+[^>]*href="(https?:\/\/(?!search\.brave)[^"]+)"[^>]*>[\s\S]*?<div\s+class="[^"]*title[^"]*"[^>]*>([\s\S]*?)<\/div>/gi,
+    ),
+  ];
+
+  for (const m of titleMatches) {
+    if (results.length >= maxResults) break;
+    const link = m[1];
+    const title = stripHtml(m[2] ?? "");
+    const postIndex = m.index + m[0].length;
+    const following = html.slice(postIndex, postIndex + 900);
+    const descMatch =
+      following.match(
+        /<div\s+class="[^"]*snippet-description[^"]*"[^>]*>([\s\S]*?)<\/div>/i,
+      ) || following.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
+    const snippet = stripHtml(descMatch?.[1] ?? "");
+
+    if (title && link) {
+      results.push({ title, snippet, link });
+    }
+  }
+  return results;
+}
+
+export async function searchWikipedia(
+  query: string,
+  maxResults: number,
+): Promise<SearchResult[]> {
+  const url = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&origin=*`;
+  const response = await fetch(url, {
+    headers: {
+      "User-Agent": "KairoBot/1.0 (agent-websearch; support@kairobot.ai)",
+      Accept: "application/json",
+    },
+  });
+  if (!response.ok) return [];
+
+  const data = await response.json();
+  const items = (data?.query?.search || []).slice(0, maxResults);
+  return items.map((item: any) => ({
+    title: item.title,
+    snippet: stripHtml(item.snippet || ""),
+    link: `https://en.wikipedia.org/wiki/${encodeURIComponent(item.title.replace(/ /g, "_"))}`,
+  }));
+}
