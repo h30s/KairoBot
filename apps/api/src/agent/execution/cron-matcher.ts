@@ -64,3 +64,79 @@ function getZonedDateParts(date: Date, timezone: string): ZonedDateParts {
   };
 }
 
+function matchesCronField(
+  field: string,
+  value: number,
+  min: number,
+  max: number,
+  allowSevenAsSunday = false,
+): boolean {
+  const trimmed = field.trim();
+  if (!trimmed || trimmed === "*") return true;
+
+  for (const segment of trimmed.split(",")) {
+    const part = segment.trim();
+    if (!part) continue;
+
+    const [rangePart, stepPart] = part.split("/");
+    const step = stepPart ? Number.parseInt(stepPart, 10) : 1;
+    if (!Number.isFinite(step) || step <= 0) continue;
+
+    if (rangePart === "*" || !rangePart) {
+      if ((value - min) % step === 0) return true;
+      continue;
+    }
+
+    if (rangePart.includes("-")) {
+      const [startRaw, endRaw] = rangePart.split("-");
+      let start = Number.parseInt(startRaw ?? "", 10);
+      let end = Number.parseInt(endRaw ?? "", 10);
+      if (!Number.isFinite(start) || !Number.isFinite(end)) continue;
+      if (allowSevenAsSunday && start === 7) start = 0;
+      if (allowSevenAsSunday && end === 7) end = 0;
+      start = Math.max(min, start);
+      end = Math.min(max, end);
+      if (value >= start && value <= end && (value - start) % step === 0) {
+        return true;
+      }
+      continue;
+    }
+
+    let num = Number.parseInt(rangePart, 10);
+    if (!Number.isFinite(num)) continue;
+    if (allowSevenAsSunday && num === 7) num = 0;
+    if (num === value) return true;
+  }
+
+  return false;
+}
+
+export function cronMatchesDate(
+  cronExpression: string,
+  date: Date,
+  timezone: string,
+): { matches: boolean; minuteKey: string } {
+  const fields = cronExpression.trim().split(/\s+/);
+  const zoned = getZonedDateParts(date, timezone);
+
+  if (fields.length !== 5) {
+    return { matches: false, minuteKey: zoned.minuteKey };
+  }
+
+  const [minF, hourF, domF, monF, dowF] = fields as [
+    string,
+    string,
+    string,
+    string,
+    string,
+  ];
+
+  const ok =
+    matchesCronField(minF, zoned.minute, 0, 59) &&
+    matchesCronField(hourF, zoned.hour, 0, 23) &&
+    matchesCronField(domF, zoned.dayOfMonth, 1, 31) &&
+    matchesCronField(monF, zoned.month, 1, 12) &&
+    matchesCronField(dowF, zoned.dayOfWeek, 0, 6, true);
+
+  return { matches: ok, minuteKey: zoned.minuteKey };
+}
