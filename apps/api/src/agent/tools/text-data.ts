@@ -91,3 +91,147 @@ export const textAnalyzer = tool({
   },
 });
 
+export const generateUuid = tool({
+  description:
+    "Generate standard v4 cryptographically secure UUIDs, random strings, API keys, or nanoids.",
+  inputSchema: z.object({
+    count: z
+      .number()
+      .int()
+      .min(1)
+      .max(20)
+      .default(1)
+      .describe("Number of UUIDs or tokens to generate (default 1)"),
+    type: z
+      .enum(["uuid", "token", "numeric"])
+      .default("uuid")
+      .describe(
+        "Format of identifier: standard 'uuid', hex 'token', or 'numeric' PIN/ID",
+      ),
+    length: z
+      .number()
+      .int()
+      .min(4)
+      .max(64)
+      .optional()
+      .describe("Length for 'token' or 'numeric' types (default 16)"),
+  }),
+  execute: async ({ count, type, length = 16 }) => {
+    const items: string[] = [];
+    for (let i = 0; i < count; i++) {
+      if (type === "uuid") {
+        items.push(crypto.randomUUID());
+      } else if (type === "numeric") {
+        let pin = "";
+        for (let j = 0; j < length; j++) {
+          pin += Math.floor(Math.random() * 10);
+        }
+        items.push(pin);
+      } else {
+        const bytes = new Uint8Array(Math.ceil(length / 2));
+        crypto.getRandomValues(bytes);
+        items.push(
+          Array.from(bytes)
+            .map((b) => b.toString(16).padStart(2, "0"))
+            .join("")
+            .slice(0, length),
+        );
+      }
+    }
+
+    return {
+      type,
+      count,
+      items: count === 1 ? items[0] : items,
+    };
+  },
+});
+
+export const transformText = tool({
+  description:
+    "Convert and transform text casing, encoding, or format. Supports upper, lower, titleCase, camelCase, snakeCase, kebabCase, base64Encode, base64Decode, urlEncode, urlDecode, reverse, and slugify.",
+  inputSchema: z.object({
+    text: z.string().describe("Input text to transform"),
+    operation: z
+      .enum([
+        "uppercase",
+        "lowercase",
+        "titlecase",
+        "camelcase",
+        "snakecase",
+        "kebabcase",
+        "base64_encode",
+        "base64_decode",
+        "url_encode",
+        "url_decode",
+        "slugify",
+        "reverse",
+      ])
+      .describe("Transformation operation to apply"),
+  }),
+  execute: async ({ text, operation }) => {
+    try {
+      switch (operation) {
+        case "uppercase":
+          return { operation, result: text.toUpperCase() };
+        case "lowercase":
+          return { operation, result: text.toLowerCase() };
+        case "titlecase":
+          return {
+            operation,
+            result: text.replace(
+              /\w\S*/g,
+              (w) => w.charAt(0).toUpperCase() + w.substr(1).toLowerCase(),
+            ),
+          };
+        case "camelcase":
+          return {
+            operation,
+            result: text
+              .toLowerCase()
+              .replace(/[^a-zA-Z0-9]+(.)/g, (_, chr) => chr.toUpperCase()),
+          };
+        case "snakecase":
+          return {
+            operation,
+            result: text
+              .replace(/\W+/g, " ")
+              .split(/ |\B(?=[A-Z])/)
+              .map((word) => word.toLowerCase())
+              .join("_"),
+          };
+        case "kebabcase":
+        case "slugify":
+          return {
+            operation,
+            result: text
+              .toLowerCase()
+              .trim()
+              .replace(/[^\w\s-]/g, "")
+              .replace(/[\s_-]+/g, "-")
+              .replace(/^-+|-+$/g, ""),
+          };
+        case "base64_encode":
+          return { operation, result: Buffer.from(text).toString("base64") };
+        case "base64_decode":
+          return {
+            operation,
+            result: Buffer.from(text, "base64").toString("utf-8"),
+          };
+        case "url_encode":
+          return { operation, result: encodeURIComponent(text) };
+        case "url_decode":
+          return { operation, result: decodeURIComponent(text) };
+        case "reverse":
+          return { operation, result: text.split("").reverse().join("") };
+        default:
+          return { operation, result: text };
+      }
+    } catch (err) {
+      return {
+        operation,
+        error: err instanceof Error ? err.message : "Transformation failed",
+      };
+    }
+  },
+});
