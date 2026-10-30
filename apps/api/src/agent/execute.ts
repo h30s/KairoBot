@@ -85,3 +85,119 @@ export async function executeAgentRun(
         ? runInputObj.delegationDepth
         : 0;
 
+    const [resolvedToolsResult, historyMessages, activeConnections, model] =
+      await Promise.all([
+        buildAgentTools({
+          userId: runRecord.userId,
+          agentId: agentRecord.id,
+          conversationId: runRecord.conversationId,
+          agentRecord: {
+            sandboxId: agentRecord.sandboxId,
+            name: agentRecord.name,
+          },
+          delegationDepth,
+          executeRun: (subRunId: string) =>
+            executeAgentRun(subRunId, { signal: abortController.signal }),
+        }),
+        runRecord.conversationId
+          ? db
+              .select()
+              .from(messages)
+              .where(eq(messages.conversationId, runRecord.conversationId))
+              .orderBy(asc(messages.createdAt))
+          : Promise.resolve([]),
+        db
+          .select({ provider: connections.provider })
+          .from(connections)
+          .where(
+            and(
+              eq(connections.userId, runRecord.userId),
+              eq(connections.status, "active"),
+              ne(connections.provider, "composio"),
+            ),
+          ),
+        resolveModel(runRecord.userId, agentRecord.model),
+      ]);
+
+    resolvedTools = resolvedToolsResult;
+
+    const inputMessages = await prepareInputMessages({
+      historyMessages,
+      runRecord,
+    });
+
+    const connectedApps = activeConnections.map((c: any) => c.provider);
+    const inputObj = runRecord.input as any;
+    const clientContext =
+      inputObj?.clientContext ||
+      (typeof runRecord.input === "object" && runRecord.input !== null
+        ? (runRecord.input as any).clientContext
+        : undefined);
+
+    const systemInstructions = buildSystemInstructions({
+      agentName: agentRecord.name,
+      agentInstructions: agentRecord.instructions,
+      triggerType: runRecord.triggerType,
+      clientContext,
+      connectedApps,
+      availableTools: Object.keys(resolvedTools.tools),
+    });
+
+    const agent = new ToolLoopAgent({
+      model,
+      instructions: systemInstructions,
+      tools: resolvedTools.tools,
+    });
+
+    const currentStepNumber = { value: 0 };
+    const pendingStepPersistTasks: Array<Promise<any>> = [];
+
+    runEventHub.publish(runRecord.id, {
+      type: "status",
+      status: "running",
+    });
+
+    const streamLoopResult = await runAgentStreamLoop({
+      agent,
+      inputMessages,
+      ctx: {
+        runId: runRecord.id,
+        agentModel: agentRecord.model,
+        abortController,
+        currentStepNumber,
+        pendingStepPersistTasks,
+      },
+    });
+
+    let finalText = streamLoopResult.finalText;
+    if (!finalText) {
+      finalText = await synthesizeFinalTextIfMissing(runRecord.id);
+    }
+
+    return await completeRunExecution({
+      runId,
+      runRecord,
+      agentRecord,
+      finalText,
+      totalStepsCount: streamLoopResult.totalStepsCount,
+      aggregatedUsage: streamLoopResult.aggregatedUsage,
+      pendingStepPersistTasks,
+    });
+  } catch (error) {
+    const safeError = sanitizeErrorMessage(error);
+    return await handleRunError({
+      runId,
+      runRecord,
+      agentRecord,
+      error,
+      aborted: abortController.signal.aborted,
+      safeError,
+    });
+  } finally {
+    clearTimeout(timeoutId);
+    removeRunAbortController(runId);
+    if (resolvedTools) {
+      await resolvedTools.cleanup();
+    }
+  }
+}
