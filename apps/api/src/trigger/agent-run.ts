@@ -94,3 +94,106 @@ export const scheduledAgentTask = triggerSchedules.task({
       return;
     }
 
+    const isUuid =
+      typeof targetId === "string" &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        targetId,
+      );
+
+    let [scheduleRecord] = isUuid
+      ? await db
+          .select()
+          .from(schedules)
+          .where(
+            or(
+              eq(schedules.id, targetId),
+              eq(schedules.triggerScheduleId, targetId),
+            ),
+          )
+      : await db
+          .select()
+          .from(schedules)
+          .where(eq(schedules.triggerScheduleId, targetId));
+
+    if (!scheduleRecord) {
+      console.warn(
+        `[scheduled-agent-task] No schedule found in DB matching Trigger.dev target ID: ${targetId}. Skipping execution.`,
+      );
+      return;
+    }
+
+    if (scheduleRecord.status !== "active") {
+      console.log(
+        `Schedule '${scheduleRecord.name}' (${scheduleRecord.id}) is paused, skipping execution.`,
+      );
+      return;
+    }
+
+    const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
+    const recentRuns = await db
+      .select({ id: runs.id })
+      .from(runs)
+      .where(
+        and(
+          eq(runs.agentId, scheduleRecord.agentId),
+          eq(runs.triggerType, "schedule"),
+          sql`${runs.input}->>'recurringScheduleId' = ${scheduleRecord.id}`,
+          gte(runs.createdAt, tenMinutesAgo),
+        ),
+      )
+      .limit(1);
+
+    if (recentRuns.length > 0) {
+      console.warn(
+        `[scheduled-agent-task] Schedule '${scheduleRecord.name}' (${scheduleRecord.id}) already executed recently within 10m (run ${recentRuns[0]?.id}). Skipping duplicate execution.`,
+      );
+      return;
+    }
+
+    const [newRun] = await db
+      .insert(runs)
+      .values({
+        userId: scheduleRecord.userId,
+        agentId: scheduleRecord.agentId,
+        conversationId: scheduleRecord.conversationId ?? null,
+        status: "queued",
+        triggerType: "schedule",
+        input: {
+          prompt: scheduleRecord.prompt,
+          scheduledTaskName: scheduleRecord.name,
+          scheduledFor: new Date().toISOString(),
+          recurringScheduleId: scheduleRecord.id,
+        },
+      })
+      .returning();
+
+    if (!newRun) {
+      throw new Error(
+        `Failed to create run for recurring schedule '${scheduleRecord.name}'`,
+      );
+    }
+
+    try {
+      const result = await executeAgentRun(newRun.id, { signal: ctx?.signal });
+      if (result) {
+        agentEventHub.publish(scheduleRecord.agentId, {
+          type: "run_status",
+          runId: result.id,
+          status: result.status,
+          output: "output" in result ? result.output : undefined,
+          conversationId: "conversationId" in result ? result.conversationId : newRun.conversationId,
+        });
+      }
+      return result;
+    } catch (err: any) {
+      agentEventHub.publish(scheduleRecord.agentId, {
+        type: "run_status",
+        runId: newRun.id,
+        status: "failed",
+        error: err?.message || "Task failed",
+        conversationId: newRun.conversationId,
+      });
+      throw err;
+    }
+  },
+});
