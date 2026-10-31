@@ -78,3 +78,88 @@ async function main() {
 
   await runWithRetry(run2.id);
 
+  const [completedRun2] = await db
+    .select()
+    .from(runs)
+    .where(eq(runs.id, run2.id));
+  const steps2 = await db
+    .select()
+    .from(runSteps)
+    .where(eq(runSteps.runId, run2.id))
+    .orderBy(asc(runSteps.stepNumber));
+
+  console.log("   Run 2 Status:", completedRun2.status);
+  console.log("   Run 2 Output:", JSON.stringify(completedRun2.output));
+  console.log(`   Run 2 Steps recorded (${steps2.length}):`);
+  for (const s of steps2) {
+    console.log(
+      `     Step ${s.stepNumber} [${s.type}] (${s.status})${s.toolName ? ` tool=${s.toolName}` : ""}`,
+    );
+  }
+
+  if (completedRun2.status !== "completed") {
+    throw new Error(`Test 2 Failed: Run status is ${completedRun2.status}`);
+  }
+  const toolSteps = steps2.filter((s) => s.type === "tool");
+  console.log(
+    `   Tool calls executed: ${toolSteps.map((s) => s.toolName).join(", ")}`,
+  );
+  console.log("   -> Test 2 PASSED!");
+
+  console.log("\n6. Test 3: Failure handling (unsupported autonomy)...");
+  const [failAgent] = await db
+    .insert(agents)
+    .values({
+      userId: testUserId,
+      name: "Autonomous Agent (Unsupported)",
+      instructions: "This should fail because autonomy mode is autonomous.",
+      model: "google/gemini-2.5-flash",
+      maxSteps: 10,
+      autonomy: "autonomous",
+      status: "active",
+    })
+    .returning();
+
+  const [failRun] = await db
+    .insert(runs)
+    .values({
+      userId: testUserId,
+      agentId: failAgent.id,
+      status: "queued",
+      triggerType: "manual",
+      input: { prompt: "Hello" },
+    })
+    .returning();
+
+  try {
+    await executeAgentRun(failRun.id);
+  } catch (err: any) {
+    console.log("   Caught expected error:", err.message);
+  }
+
+  const [completedFailRun] = await db
+    .select()
+    .from(runs)
+    .where(eq(runs.id, failRun.id));
+  console.log("   Fail Run Status:", completedFailRun.status);
+  console.log("   Fail Run Error:", completedFailRun.error);
+
+  if (completedFailRun.status !== "failed") {
+    throw new Error(
+      `Test 3 Failed: expected 'failed', got '${completedFailRun.status}'`,
+    );
+  }
+  console.log("   -> Test 3 PASSED!");
+
+  await new Promise((r) => setTimeout(r, 4000));
+
+  await runHardeningTests(testUserId, testAgent, completedRun1, completedFailRun);
+
+  console.log("\n=== ALL E2E AND HARDENING TESTS PASSED SUCCESSFULLY! ===");
+  process.exit(0);
+}
+
+main().catch((err) => {
+  console.error("\nE2E Test Run Failed with Error:", err);
+  process.exit(1);
+});
