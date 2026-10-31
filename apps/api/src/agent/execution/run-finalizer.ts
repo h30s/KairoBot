@@ -129,3 +129,125 @@ export async function completeRunExecution(params: {
       : Promise.resolve([]),
   ]);
 
+  const completedRun = completedRunRows[0];
+
+  publishRunStatus({
+    runId: runRecord.id,
+    agentId: agentRecord.id,
+    userId: runRecord.userId,
+    conversationId: runRecord.conversationId,
+    status: "completed",
+    eventType: "done",
+    output: finalOutput,
+  });
+
+  if (!completedRun) {
+    const [finalRun] = await db.select().from(runs).where(eq(runs.id, runId));
+    return finalRun ?? { id: runId, status: "cancelled", output: finalOutput };
+  }
+
+  const { isSchedule, inputObj } = isScheduledRun(runRecord);
+  if (isSchedule && runRecord.userId) {
+    const scheduledTaskName =
+      inputObj?.scheduledTaskName || agentRecord.name || "Scheduled Task";
+    const notificationBody =
+      finalText.slice(0, 180) ||
+      (typeof inputObj === "string" ? inputObj : inputObj?.prompt) ||
+      "Your scheduled task has completed.";
+
+    try {
+      await sendUserPushNotification(runRecord.userId, {
+        title: scheduledTaskName,
+        body: notificationBody,
+        url: buildNotificationUrl(agentRecord.id, runRecord.id, runRecord.conversationId),
+        tag: `schedule-${runRecord.id}`,
+      });
+    } catch (err) {
+      console.warn("Failed to dispatch scheduled push notification:", err);
+    }
+  }
+
+  return completedRun;
+}
+
+export async function handleRunError(params: {
+  runId: string;
+  runRecord: any;
+  agentRecord: any;
+  error: unknown;
+  aborted: boolean;
+  safeError: string;
+}) {
+  const { runId, runRecord, agentRecord, aborted, safeError } = params;
+  const [currentRun] = await db.select().from(runs).where(eq(runs.id, runId));
+  const targetAgentId = agentRecord?.id ?? runRecord.agentId;
+
+  if (currentRun?.status === "cancelled" || aborted) {
+    const stopMessageText = "Execution stopped by user.";
+    if (currentRun?.status !== "cancelled" || !currentRun?.output) {
+      await db
+        .update(runs)
+        .set({
+          status: "cancelled",
+          output: currentRun?.output || { text: stopMessageText },
+          completedAt: new Date(),
+        })
+        .where(eq(runs.id, runId));
+
+      if (runRecord.conversationId) {
+        try {
+          await db.insert(messages).values({
+            conversationId: runRecord.conversationId,
+            role: "assistant",
+            content: { text: stopMessageText },
+          });
+        } catch {}
+      }
+    }
+
+    publishRunStatus({
+      runId,
+      agentId: targetAgentId,
+      userId: runRecord.userId,
+      conversationId: runRecord.conversationId,
+      status: "cancelled",
+      output: currentRun?.output || { text: stopMessageText },
+    });
+    const [finalRun] = await db.select().from(runs).where(eq(runs.id, runId));
+    return finalRun ?? currentRun;
+  }
+
+  await db
+    .update(runs)
+    .set({
+      status: "failed",
+      error: safeError,
+      completedAt: new Date(),
+    })
+    .where(eq(runs.id, runId));
+
+  publishRunStatus({
+    runId,
+    agentId: targetAgentId,
+    userId: runRecord.userId,
+    conversationId: runRecord.conversationId,
+    status: "failed",
+    error: safeError,
+  });
+
+  const { isSchedule, inputObj } = isScheduledRun(runRecord);
+  if (isSchedule && runRecord.userId) {
+    const scheduledTaskName =
+      inputObj?.scheduledTaskName || agentRecord?.name || "Scheduled Task";
+    sendUserPushNotification(runRecord.userId, {
+      title: `⚠️ ${scheduledTaskName} (Failed)`,
+      body: safeError || "Scheduled task failed to complete.",
+      url: buildNotificationUrl(runRecord.agentId, runRecord.id, runRecord.conversationId),
+      tag: `schedule-${runRecord.id}`,
+    }).catch((err) => {
+      console.warn("Failed to dispatch scheduled failure push notification:", err);
+    });
+  }
+
+  throw new Error(safeError);
+}
