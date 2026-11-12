@@ -64,3 +64,79 @@ export default function SignupPage() {
           </div>
         )}
 
+        <FieldGroup className="gap-3.5">
+          <Field>
+            <FieldLabel
+              htmlFor="name"
+              className="text-[13px] font-medium text-ink-secondary"
+            >
+              Name
+            </FieldLabel>
+            <Input
+              id="name"
+              type="text"
+              placeholder="Himanshu Soni"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="h-10 rounded-[12px] border-line! bg-panel px-3.5 text-[14px]"
+              required
+            />
+          </Field>
+          <Field>
+            <FieldLabel
+              htmlFor="email"
+              className="text-[13px] font-medium text-ink-secondary"
+            >
+              Email
+            </FieldLabel>
+            <Input
+              id="email"
+              type="email"
+              placeholder="name@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="h-10 rounded-[12px] border-line! bg-panel px-3.5 text-[14px]"
+              required
+            />
+          </Field>
+          <Field>
+            <FieldLabel
+              htmlFor="password"
+              className="text-[13px] font-medium text-ink-secondary"
+            >
+              Password
+            </FieldLabel>
+            <Input
+              id="password"
+              type="password"
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="h-10 rounded-[12px] border-line! bg-panel px-3.5 text-[14px]"
+              required
+            />
+          </Field>
+        </FieldGroup>
+
+        <Button
+          type="submit"
+          className="mt-5 h-10 w-full rounded-full bg-action text-[14px] font-medium text-action-foreground hover:bg-action/90"
+          disabled={isLoading}
+        >
+          {isLoading && <Spinner data-icon="inline-start" />}
+          Create account
+        </Button>
+      </form>
+
+      <p className="mt-6 text-center text-[13px] text-ink-tertiary">
+        Already have an account?{" "}
+        <Link
+          href="/login"
+          className="font-medium text-ink underline-offset-4 hover:underline"
+        >
+          Sign in
+        </Link>
+      </p>
+    </div>
+  );
+}
