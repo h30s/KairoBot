@@ -88,3 +88,58 @@ function PushNotificationSetting() {
   );
 }
 
+export function GeneralTab() {
+  const [autoScroll, setAutoScroll] = useStoredBoolean(
+    "kairobot:auto-scroll",
+    true,
+  );
+  const [audioCues, setAudioCues] = useStoredBoolean(
+    "kairobot:audio-cues",
+    true,
+  );
+
+  return (
+    <>
+      <div>
+        <GroupLabel>In the workspace</GroupLabel>
+        <Panel>
+          <SettingRow
+            title="Keep the newest message in view"
+            description="The transcript follows along as a reply streams in."
+          >
+            <Switch checked={autoScroll} onCheckedChange={setAutoScroll} />
+          </SettingRow>
+          <SettingRow
+            title="Sound cues"
+            description="A gentle chime only when an error occurs or an agent asks you a question."
+          >
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => playAudioCue("attention", true)}
+              >
+                Question
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => playAudioCue("error", true)}
+              >
+                Error
+              </Button>
+              <Switch checked={audioCues} onCheckedChange={setAudioCues} />
+            </div>
+          </SettingRow>
+        </Panel>
+      </div>
+
+      <div>
+        <GroupLabel>Notifications</GroupLabel>
+        <PushNotificationSetting />
+      </div>
+    </>
+  );
+}
