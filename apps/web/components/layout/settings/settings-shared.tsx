@@ -67,3 +67,90 @@ export function SectionHeader({
   );
 }
 
+export function GroupLabel({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <h3
+      className={cn(
+        "mb-2 px-1 text-[12px] font-medium text-ink-tertiary",
+        className,
+      )}
+    >
+      {children}
+    </h3>
+  );
+}
+
+export function Panel({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "divide-y divide-line overflow-hidden rounded-[14px] bg-control",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+export function SettingRow({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-6 px-4 py-3.5">
+      <div className="min-w-0 space-y-0.5">
+        <p className="text-[14px] font-medium text-ink">{title}</p>
+        {description && (
+          <p className="max-w-prose text-[12.5px] leading-[18px] text-ink-tertiary">
+            {description}
+          </p>
+        )}
+      </div>
+      <div className="shrink-0">{children}</div>
+    </div>
+  );
+}
+
+export function StatusMessage({
+  type,
+  children,
+}: {
+  type: "success" | "error";
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex items-start gap-2 rounded-lg px-3 py-2 text-xs leading-relaxed",
+        type === "success" ? "bg-ink/5 text-ink" : "bg-danger/8 text-danger",
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "mt-1.5 size-1.5 shrink-0 rounded-full",
+          type === "success" ? "bg-brand" : "bg-danger",
+        )}
+      />
+      <span className="min-w-0">{children}</span>
+    </div>
+  );
+}
