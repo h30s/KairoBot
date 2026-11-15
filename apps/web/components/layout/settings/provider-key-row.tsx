@@ -112,3 +112,114 @@ export function ProviderKeyRow({
     }
   };
 
+  return (
+    <div className="space-y-2.5 px-4 py-3.5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[14px] font-medium text-ink">
+              {configured.displayName || configured.provider}
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[10.5px] font-medium text-success">
+              <span className="size-1.5 rounded-full bg-success" />
+              Verified
+            </span>
+            {configured.defaultModel && (
+              <span className="rounded-[6px] bg-ink/[0.07] px-1.5 py-0.5 font-mono text-[10.5px] text-ink-secondary">
+                {configured.defaultModel}
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-ink-tertiary">
+            {configured.baseUrl && (
+              <span className="truncate font-mono">{configured.baseUrl}</span>
+            )}
+            <span className="inline-flex items-center gap-1 font-mono">
+              <IconKey className="size-3 shrink-0" />
+              {configured.keyHint === "local"
+                ? "no key (local)"
+                : configured.keyHint
+                  ? `••••${configured.keyHint}`
+                  : "encrypted"}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            onClick={handleTest}
+            disabled={testing}
+            title="Test connection"
+            aria-label="Test connection"
+          >
+            {testing ? (
+              <Spinner className="size-3.5" />
+            ) : (
+              <Refresh className="size-3.5" />
+            )}
+          </Button>
+
+          {onEdit && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              onClick={onEdit}
+              title="Edit provider"
+              aria-label="Edit provider"
+            >
+              <Edit className="size-3.5" />
+            </Button>
+          )}
+
+          <AlertDialog>
+            <AlertDialogTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  disabled={deleting}
+                  title="Remove provider"
+                  aria-label="Remove provider"
+                  className="text-ink-tertiary hover:bg-destructive/15 hover:text-destructive"
+                >
+                  {deleting ? (
+                    <Spinner className="size-3.5" />
+                  ) : (
+                    <IconTrash className="size-3.5" />
+                  )}
+                </Button>
+              }
+            />
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>
+                  Remove {configured.displayName || configured.provider}?
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  Agents using this endpoint will stop working until you pick
+                  another provider.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleDelete} variant="destructive">
+                  Remove
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
+      </div>
+
+      {feedback && (
+        <StatusMessage type={feedback.type}>{feedback.message}</StatusMessage>
+      )}
+    </div>
+  );
+}
