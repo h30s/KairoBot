@@ -168,3 +168,169 @@ export function ApiKeysTab() {
     }
   };
 
+  const handleVerifyAndSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = displayName.trim() || providerSlug.trim();
+    if (!cleanName) {
+      setFeedback({
+        type: "error",
+        message: "Provider name is required (e.g. OpenAI, My Ollama, Proxy).",
+      });
+      return;
+    }
+    if (!baseUrl.trim()) {
+      setFeedback({
+        type: "error",
+        message: "API Endpoint (Base URL) is required.",
+      });
+      return;
+    }
+
+    setSaving(true);
+    setFeedback(null);
+
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/api-keys`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+        credentials: "include",
+        body: JSON.stringify({
+          provider: editingSlug || providerSlug || cleanName,
+          displayName: cleanName,
+          baseUrl: baseUrl.trim(),
+          apiKey: apiKey.trim() || undefined,
+          defaultModel: model.trim() || undefined,
+          validate: true,
+        }),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        error?: string;
+        key?: ConfiguredKeyInfo;
+      };
+
+      if (!res.ok || !data.success) {
+        setFeedback({
+          type: "error",
+          message:
+            data.error ||
+            "Validation failed — configuration was NOT saved. Please check your endpoint, key, and model.",
+        });
+        return;
+      }
+
+      refreshAll();
+      setFeedback({
+        type: "success",
+        message: `Verified and saved "${cleanName}". This endpoint will now be used for its models.`,
+      });
+      setApiKey("");
+      setEditingSlug(null);
+      setFetchedModels([]);
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        message:
+          err instanceof Error ? err.message : "Failed to save provider.",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <GroupLabel>Quick fill preset (or enter any custom endpoint)</GroupLabel>
+        <div className="flex flex-wrap gap-1.5">
+          {PROVIDER_PRESETS.map((preset) => {
+            const active =
+              providerSlug === preset.provider &&
+              baseUrl.startsWith(preset.baseUrl);
+            return (
+              <button
+                key={preset.provider}
+                type="button"
+                onClick={() => applyPreset(preset)}
+                className={cn(
+                  "rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors",
+                  active
+                    ? "bg-action text-action-foreground"
+                    : "bg-control text-ink-secondary hover:bg-raised-hover hover:text-ink",
+                )}
+              >
+                {preset.name}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={resetForm}
+            className="inline-flex items-center gap-1 rounded-full bg-control px-3 py-1.5 text-[12px] font-medium text-ink-secondary transition-colors hover:bg-raised-hover hover:text-ink"
+          >
+            <Plus className="size-3.5" />
+            Custom
+          </button>
+        </div>
+      </div>
+
+      <ApiKeysForm
+        displayName={displayName}
+        providerSlug={providerSlug}
+        baseUrl={baseUrl}
+        apiKey={apiKey}
+        model={model}
+        editingSlug={editingSlug}
+        fetchedModels={fetchedModels}
+        useCustomModelInput={useCustomModelInput}
+        checking={checking}
+        saving={saving}
+        feedback={feedback}
+        onDisplayNameChange={(value) => {
+          setDisplayName(value);
+          if (!editingSlug) {
+            setProviderSlug(
+              value
+                .toLowerCase()
+                .replace(/[^a-z0-9-_]+/g, "-")
+                .replace(/^-+|-+$/g, ""),
+            );
+          }
+        }}
+        onBaseUrlChange={setBaseUrl}
+        onApiKeyChange={setApiKey}
+        onModelChange={setModel}
+        onToggleCustomModel={() => setUseCustomModelInput((prev) => !prev)}
+        onCheckEndpoint={handleCheckEndpoint}
+        onCancelEdit={resetForm}
+        onSubmit={handleVerifyAndSave}
+      />
+
+      <div>
+        <GroupLabel>Saved providers ({savedProviders.length})</GroupLabel>
+        {isLoading ? (
+          <div className="flex justify-center py-8">
+            <Spinner className="size-5" />
+          </div>
+        ) : savedProviders.length === 0 ? (
+          <div className="rounded-[14px] bg-control px-4 py-8 text-center text-[13px] text-ink-tertiary">
+            No API providers saved yet. Pick a preset or enter any custom
+            endpoint above.
+          </div>
+        ) : (
+          <Panel>
+            {savedProviders.map((cfg) => (
+              <ProviderKeyRow
+                key={cfg.provider}
+                configured={cfg}
+                onEdit={() => handleEditProvider(cfg)}
+                onChanged={refreshAll}
+              />
+            ))}
+          </Panel>
+        )}
+      </div>
+    </div>
+  );
+}
