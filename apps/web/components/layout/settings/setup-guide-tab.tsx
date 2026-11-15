@@ -88,3 +88,86 @@ export function SetupGuideTab({
         </div>
       </Panel>
 
+      <section>
+        <GroupLabel>1. AI model</GroupLabel>
+        <Panel>
+          <SettingRow
+            title="Provider API key"
+            description={
+              llmDone
+                ? `${summary?.llm.count ?? 1} provider${(summary?.llm.count ?? 1) === 1 ? "" : "s"} saved.`
+                : "Add OpenRouter, Gemini, OpenAI, Anthropic, Azure, or Ollama."
+            }
+          >
+            <div className="flex items-center gap-2">
+              <StatusPill
+                status={llmDone ? "user" : "none"}
+                label={llmDone ? "Connected" : "Not set"}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={onOpenApiKeys}
+              >
+                {llmDone ? "Manage" : "Add key"}
+              </Button>
+            </div>
+          </SettingRow>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 text-[12px] text-ink-tertiary">
+            <ExternalTextLink href="https://openrouter.ai/keys">
+              OpenRouter keys
+            </ExternalTextLink>
+            <ExternalTextLink href="https://aistudio.google.com/apikey">
+              Gemini keys
+            </ExternalTextLink>
+          </div>
+        </Panel>
+      </section>
+
+      <ToolKeySection
+        heading="2. Cloud browser"
+        provider="daytona"
+        title="Daytona API key"
+        item={summary?.daytona}
+        placeholder="dtn_…"
+        linkHref="https://app.daytona.com/dashboard/keys"
+        linkLabel="Daytona API keys"
+        steps={[
+          "Sign in at app.daytona.com.",
+          "Open Dashboard → API Keys and create a key.",
+          "Paste the dtn_… key below and save.",
+        ]}
+        onUpdated={handleUpdated}
+      />
+
+      <ToolKeySection
+        heading="3. Connected apps"
+        provider="composio"
+        title="Composio Platform key"
+        item={summary?.composio}
+        placeholder="ak_…"
+        linkHref="https://dashboard.composio.dev"
+        linkLabel="Composio dashboard"
+        steps={[
+          "Open dashboard.composio.dev → Platform → API Keys.",
+          "Copy a Project key starting with ak_… (not ck_…).",
+          "Enable an Auth Config such as Gmail.",
+        ]}
+        onUpdated={handleUpdated}
+        secondaryAction={
+          composioDone ? (
+            <button
+              type="button"
+              onClick={onOpenConnections}
+              className="text-[12px] text-ink-secondary underline-offset-4 transition-colors hover:text-ink hover:underline"
+            >
+              Open connections
+            </button>
+          ) : null
+        }
+      />
+    </div>
+  );
+}
