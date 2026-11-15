@@ -120,3 +120,134 @@ export function ApiKeysForm({
         </div>
       </div>
 
+      <div className="space-y-1.5">
+        <label
+          htmlFor="provider-apikey"
+          className="block text-[12px] font-medium text-ink-secondary"
+        >
+          API Key{" "}
+          <span className="font-normal text-ink-tertiary">
+            {editingSlug
+              ? "(leave blank to keep saved key)"
+              : "(optional for localhost)"}
+          </span>
+        </label>
+        <div className="flex gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Input
+              id="provider-apikey"
+              type={revealed ? "text" : "password"}
+              value={apiKey}
+              onChange={(e) => onApiKeyChange(e.target.value)}
+              placeholder={
+                editingSlug
+                  ? "Enter new key to replace saved one"
+                  : "sk-..."
+              }
+              autoComplete="off"
+              className="bg-panel pr-9 font-mono text-[12.5px]"
+            />
+            <button
+              type="button"
+              onClick={() => setRevealed((v) => !v)}
+              aria-label={revealed ? "Hide key" : "Show key"}
+              className="absolute top-1/2 right-2.5 -translate-y-1/2 text-ink-tertiary transition-colors hover:text-ink"
+            >
+              {revealed ? (
+                <IconEyeOff className="size-4" />
+              ) : (
+                <IconEye className="size-4" />
+              )}
+            </button>
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onCheckEndpoint}
+            disabled={checking || !baseUrl.trim()}
+            className="shrink-0 bg-raised hover:bg-raised-hover"
+          >
+            {checking ? (
+              <Spinner className="size-3.5" />
+            ) : (
+              <Refresh className="size-3.5" />
+            )}
+            Check &amp; fetch models
+          </Button>
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <label
+            htmlFor="provider-model"
+            className="block text-[12px] font-medium text-ink-secondary"
+          >
+            Default model
+          </label>
+          {fetchedModels.length > 0 && (
+            <button
+              type="button"
+              onClick={onToggleCustomModel}
+              className="text-[11.5px] text-ink-tertiary transition-colors hover:text-ink"
+            >
+              {useCustomModelInput
+                ? `Pick from ${fetchedModels.length} fetched`
+                : "Enter custom model ID"}
+            </button>
+          )}
+        </div>
+
+        {fetchedModels.length > 0 && !useCustomModelInput ? (
+          <NativeSelect
+            id="provider-model"
+            value={model}
+            onChange={(e) => onModelChange(e.target.value)}
+            className="w-full rounded-[12px] bg-panel text-[13px]"
+          >
+            {fetchedModels.map((m) => (
+              <NativeSelectOption key={m.id} value={m.id}>
+                {m.displayName === m.id ? m.id : `${m.displayName} (${m.id})`}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        ) : (
+          <Input
+            id="provider-model"
+            value={model}
+            onChange={(e) => onModelChange(e.target.value)}
+            placeholder="e.g. gpt-4o-mini, llama3.2, deepseek-chat"
+            className="bg-panel font-mono text-[12.5px]"
+          />
+        )}
+      </div>
+
+      {feedback && (
+        <StatusMessage type={feedback.type}>{feedback.message}</StatusMessage>
+      )}
+
+      <div className="flex items-center justify-between gap-3 pt-1">
+        <p className="text-[11.5px] text-ink-tertiary">
+          Validated live before saving. Encrypted in database.
+        </p>
+        <Button
+          type="submit"
+          disabled={
+            saving ||
+            !baseUrl.trim() ||
+            (!displayName.trim() && !providerSlug.trim())
+          }
+          className="shrink-0"
+        >
+          {saving ? (
+            <Spinner className="size-3.5" />
+          ) : (
+            <Check className="size-3.5" />
+          )}
+          Verify &amp; save
+        </Button>
+      </div>
+    </form>
+  );
+}
