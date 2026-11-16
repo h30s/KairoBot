@@ -151,3 +151,154 @@ export function AgentRail({
           </Tooltip>
         )}
 
+        <div className="flex-1" />
+
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                onClick={onOpenApiKeys || handleSettings}
+                className="group relative grid size-10 place-items-center rounded-[12px] text-[var(--credit-star)] transition-colors duration-150 hover:bg-ink/[0.06]"
+                aria-label="API keys & models"
+              >
+                <Sparkle className="size-[19px]" />
+              </button>
+            }
+          />
+          <TooltipContent side="right">API Keys &amp; Models</TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                onClick={handleSettings}
+                className={railButton}
+                aria-label="Settings"
+              >
+                <Setting className="size-[19px]" />
+              </button>
+            }
+          />
+          <TooltipContent side="right">Settings</TooltipContent>
+        </Tooltip>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <button
+                type="button"
+                aria-label="Account"
+                className="mt-0.5 grid size-10 place-items-center rounded-[12px] transition-colors duration-150 hover:bg-ink/[0.06]"
+              />
+            }
+          >
+            <Blobatar className="size-7! rounded-[8px]!" name={userName} />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            side="right"
+            align="end"
+            sideOffset={10}
+            className="min-w-60"
+          >
+            <div className="flex items-center gap-2.5 px-2 py-1.5">
+              <Blobatar className="size-7! rounded-[8px]!" name={userName} />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium">{userName}</p>
+                <p className="truncate text-xs text-ink-tertiary">
+                  {userEmail}
+                </p>
+              </div>
+            </div>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => setSchedulesOpen(true)}>
+              Schedules
+            </DropdownMenuItem>
+            {onOpenConnections && (
+              <DropdownMenuItem onClick={onOpenConnections}>
+                <Plug2 />
+                Connections
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem onClick={handleSettings}>
+              <Setting />
+              Settings
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={() =>
+                setTheme(resolvedTheme === "dark" ? "light" : "dark")
+              }
+            >
+              {resolvedTheme === "dark" ? <Sun2 /> : <Moon3 />}
+              <span className="flex-1">
+                {resolvedTheme === "dark" ? "Light" : "Dark"} mode
+              </span>
+              {theme === "system" && (
+                <span className="text-[11px] text-ink-tertiary">system</span>
+              )}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setTheme("system")}>
+              <Devices />
+              <span className="flex-1">Follow device</span>
+              {theme === "system" && <Check className="ml-auto size-3.5" />}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onClick={onSignOut}>
+              <Logout />
+              Log out
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      <SettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen} />
+      <AllSchedulesDialog
+        open={schedulesOpen}
+        onOpenChange={setSchedulesOpen}
+      />
+    </aside>
+  );
+}
+
+function BotOutlineIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="size-[19px]"
+      aria-hidden="true"
+    >
+      <path d="M12 8V4H8" />
+      <rect width="16" height="12" x="4" y="8" rx="3" />
+      <path d="M2 14h2" />
+      <path d="M20 14h2" />
+      <path d="M15 13v2" />
+      <path d="M9 13v2" />
+    </svg>
+  );
+}
+
+function SchedulesOutlineIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="size-[19px]"
+      aria-hidden="true"
+    >
+      <rect x="3" y="5" width="18" height="16" rx="3" />
+      <path d="M8 3v4M16 3v4M3 10h18" />
+    </svg>
+  );
+}
