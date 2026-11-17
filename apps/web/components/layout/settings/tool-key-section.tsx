@@ -150,3 +150,113 @@ export function ToolKeySection({
     }
   };
 
+  const handleRemove = async () => {
+    setRemoving(true);
+    setFeedback(null);
+    try {
+      const client = getClient();
+      const res = await (client.api as any)["api-keys"].tools[
+        ":provider"
+      ].$delete({
+        param: { provider },
+      });
+      const body = (await res.json().catch(() => ({}))) as {
+        summary?: ToolKeySummary;
+      };
+      if (res.ok && body.summary) {
+        onUpdated(body.summary);
+        setFeedback({ type: "success", text: "Saved key removed." });
+      }
+    } finally {
+      setRemoving(false);
+    }
+  };
+
+  return (
+    <section>
+      <GroupLabel>{heading}</GroupLabel>
+      <Panel>
+        <div className="space-y-3 px-4 py-3.5">
+          <div className="flex items-center justify-between gap-3">
+            <label
+              htmlFor={inputId}
+              className="text-[14px] font-medium text-ink"
+            >
+              {title}
+            </label>
+            <StatusPill status={status} label={label} />
+          </div>
+
+          <ol className="list-decimal space-y-1 pl-4 text-[12px] leading-5 text-ink-tertiary">
+            {steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+
+          <form onSubmit={handleSave} className="space-y-2.5 pt-0.5">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="relative min-w-0 flex-1">
+                <Input
+                  id={inputId}
+                  type={showKey ? "text" : "password"}
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                  placeholder={
+                    status === "user" ? "Replace saved key…" : placeholder
+                  }
+                  className="h-9 rounded-[8px] border-line! bg-app pr-9 font-mono text-[12px]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowKey((prev) => !prev)}
+                  aria-label={showKey ? "Hide key" : "Show key"}
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 text-ink-tertiary transition-colors hover:text-ink"
+                >
+                  {showKey ? (
+                    <IconEyeOff className="size-4" />
+                  ) : (
+                    <IconEye className="size-4" />
+                  )}
+                </button>
+              </div>
+
+              <Button
+                type="submit"
+                variant="outline"
+                disabled={saving}
+                className="h-9 shrink-0 rounded-[8px] px-4 text-[13px]"
+              >
+                {saving && <Spinner className="mr-1.5 size-3.5" />}
+                {saving ? "Checking…" : "Save key"}
+              </Button>
+            </div>
+
+            {feedback && (
+              <StatusMessage type={feedback.type}>
+                {feedback.text}
+              </StatusMessage>
+            )}
+          </form>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-[12px]">
+          <div className="flex items-center gap-4">
+            <ExternalTextLink href={linkHref}>{linkLabel}</ExternalTextLink>
+            {secondaryAction}
+          </div>
+
+          {status === "user" && (
+            <button
+              type="button"
+              disabled={removing}
+              onClick={handleRemove}
+              className="text-ink-tertiary transition-colors hover:text-danger disabled:opacity-50"
+            >
+              Remove key
+            </button>
+          )}
+        </div>
+      </Panel>
+    </section>
+  );
+}
