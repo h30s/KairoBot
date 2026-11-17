@@ -93,3 +93,99 @@ export function DashboardShell({
     setSettingsOpen(true);
   }, []);
 
+  const openSetupGuide = React.useCallback(() => {
+    setSettingsInitialTab("setup");
+    setSettingsOpen(true);
+  }, []);
+
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        setLeftPanelOpen((prev) => !prev);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  return (
+    <AuthGuard>
+      <WorkspacePanelControlContext.Provider value={panelControl}>
+        <SidebarProvider defaultOpen={defaultOpen}>
+          <div className="relative flex h-svh w-full overflow-hidden bg-app">
+            <AgentRail
+              onOpenConnections={() => setConnectionsOpen(true)}
+              onOpenSettings={openSettings}
+              onOpenApiKeys={openApiKeys}
+              onOpenSearch={() => setSearchOpen(true)}
+              runningCount={runningCount}
+              userName={session?.user?.name || "User"}
+              userEmail={session?.user?.email}
+              onSignOut={handleSignOut}
+            />
+            {leftPanelOpen && (
+              <button
+                type="button"
+                aria-label="Close sidebar overlay"
+                onClick={() => setLeftPanelOpen(false)}
+                className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px] md:hidden"
+              />
+            )}
+            <WorkspacePanel
+              agents={agents}
+              agentsPending={agentsPending}
+              activeStatuses={activeAgentStatuses}
+              onOpenCreate={() => setCreateDialogOpen(true)}
+              onOpenSearch={() => setSearchOpen(true)}
+              onOpenConnections={() => setConnectionsOpen(true)}
+              onOpenSchedules={() => setSchedulesOpen(true)}
+              onOpenApiKeys={openApiKeys}
+              onOpenSetupGuide={openSetupGuide}
+              isOpen={leftPanelOpen}
+              onToggleOpen={() => setLeftPanelOpen((prev) => !prev)}
+            />
+            {children}
+
+            <CreateAgentDialog
+              open={createDialogOpen}
+              onOpenChange={setCreateDialogOpen}
+              onAgentCreated={(newId) => {
+                router.push(`/agent/${newId}`);
+              }}
+            />
+          </div>
+
+          <SearchCommandDialog
+            open={searchOpen}
+            onOpenChange={setSearchOpen}
+            agents={agents}
+            onOpenCreateAgent={() => setCreateDialogOpen(true)}
+            onOpenSettings={openSettings}
+            onOpenConnections={() => setConnectionsOpen(true)}
+          />
+
+          <ConnectionsSheet
+            open={connectionsOpen}
+            onOpenChange={setConnectionsOpen}
+          />
+
+          <AllSchedulesDialog
+            open={schedulesOpen}
+            onOpenChange={setSchedulesOpen}
+          />
+
+          <SettingsSheet
+            open={settingsOpen}
+            onOpenChange={setSettingsOpen}
+            initialTab={settingsInitialTab}
+          />
+        </SidebarProvider>
+      </WorkspacePanelControlContext.Provider>
+    </AuthGuard>
+  );
+}
