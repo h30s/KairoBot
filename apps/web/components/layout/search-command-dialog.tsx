@@ -93,3 +93,81 @@ export function SearchCommandDialog({
           {isSearchingTimeline ? "Searching timeline..." : "No results found."}
         </CommandEmpty>
 
+        <SearchCommandTimelineGroup
+          timelineResults={timelineResults}
+          agents={agents}
+          onSelectMessage={navigateToMessage}
+        />
+
+        <CommandGroup heading="Agents">
+          {agents.map((agent) => (
+            <CommandItem
+              key={agent.id}
+              value={`agent ${agent.name} ${agent.description || ""}`}
+              onSelect={() =>
+                handleSelect(() => {
+                  router.push(`/agent/${agent.id}`);
+                })
+              }
+              className="relative"
+            >
+              <Blobatar name={agent.name} className="size-4.5! shrink-0" />
+              <span className="truncate font-medium">{agent.name}</span>
+              {agent.description && (
+                <span className="absolute right-2 truncate text-xs text-muted-foreground">
+                  {agent.description}
+                </span>
+              )}
+            </CommandItem>
+          ))}
+          {onOpenCreateAgent && (
+            <CommandItem
+              value="create new agent"
+              onSelect={() => handleSelect(onOpenCreateAgent)}
+            >
+              <Plus className="size-4" />
+              <span>Create New Agent</span>
+            </CommandItem>
+          )}
+        </CommandGroup>
+
+        <CommandSeparator />
+
+        <CommandGroup heading="Navigation">
+          <CommandItem
+            value="go to home workspace dashboard"
+            onSelect={() => handleSelect(() => router.push("/"))}
+          >
+            <Home className="size-4" />
+            <span>Workspace Home</span>
+            <CommandShortcut>G H</CommandShortcut>
+          </CommandItem>
+          {onOpenConnections && (
+            <CommandItem
+              value="open integrations connections apps tools"
+              onSelect={() => handleSelect(onOpenConnections)}
+            >
+              <Plug2 className="size-4" />
+              <span>Integrations & Connections</span>
+              <CommandShortcut>G C</CommandShortcut>
+            </CommandItem>
+          )}
+          {onOpenSettings && (
+            <CommandItem
+              value="open settings preferences api keys account"
+              onSelect={() => handleSelect(onOpenSettings)}
+            >
+              <Setting className="size-4" />
+              <span>Settings</span>
+              <CommandShortcut>G S</CommandShortcut>
+            </CommandItem>
+          )}
+        </CommandGroup>
+
+        <CommandSeparator />
+
+        <SearchCommandPreferencesGroup onSelectAction={handleSelect} />
+      </CommandList>
+    </CommandDialog>
+  );
+}
