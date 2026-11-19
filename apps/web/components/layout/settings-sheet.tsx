@@ -72,3 +72,70 @@ export function SettingsSheet({
               isOpen={open}
             />
 
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-app">
+              <header className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-7 pt-6 pb-4">
+                <div className="min-w-0">
+                  <DialogTitle className="text-[18px] leading-[24px] font-semibold tracking-[-0.01em] text-ink">
+                    {active.label}
+                  </DialogTitle>
+                  <DialogDescription className="mt-1 max-w-prose text-[13px] leading-[18px] text-ink-tertiary">
+                    {active.description}
+                  </DialogDescription>
+                </div>
+
+                <DialogClose
+                  render={
+                    <button
+                      type="button"
+                      aria-label="Close settings"
+                      className="grid size-8 shrink-0 place-items-center rounded-full text-ink-tertiary transition-colors hover:bg-ink/[0.08] hover:text-ink"
+                    />
+                  }
+                >
+                  <IconX className="size-4" />
+                </DialogClose>
+              </header>
+
+              <div className={`${SCROLL_CLASS} min-h-0 flex-1`}>
+                <TabsContent value="general" className={CONTENT_CLASS}>
+                  <GeneralTab />
+                </TabsContent>
+
+                <TabsContent value="setup" className={CONTENT_CLASS}>
+                  <SetupGuideTab
+                    onOpenApiKeys={() => setActiveTab("keys")}
+                    onOpenConnections={() => setActiveTab("connections")}
+                  />
+                </TabsContent>
+
+                <TabsContent value="appearance" className={CONTENT_CLASS}>
+                  <AppearanceTab />
+                </TabsContent>
+
+                <TabsContent value="connections" className={CONTENT_CLASS}>
+                  <ConnectionsTab />
+                </TabsContent>
+
+                <TabsContent value="account" className={CONTENT_CLASS}>
+                  <AccountTab onClose={close} />
+                </TabsContent>
+
+                <TabsContent value="keys" className={CONTENT_CLASS}>
+                  <ApiKeysTab />
+                </TabsContent>
+
+                <TabsContent value="security" className={CONTENT_CLASS}>
+                  <SecurityTab />
+                </TabsContent>
+
+                <TabsContent value="sessions" className={CONTENT_CLASS}>
+                  <SessionsTab />
+                </TabsContent>
+              </div>
+            </div>
+          </div>
+        </Tabs>
+      </DialogContent>
+    </Dialog>
+  );
+}
