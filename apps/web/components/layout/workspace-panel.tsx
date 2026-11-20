@@ -184,3 +184,184 @@ export function WorkspacePanel({
         )}
       </div>
 
+      <div className="flex shrink-0 items-center gap-2 px-3 pt-1 pb-2.5">
+        <div className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full border border-line bg-control px-3 transition-colors focus-within:border-ink-dim">
+          <Search2 className="size-4 shrink-0 text-ink-tertiary" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search"
+            className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-tertiary"
+          />
+          {onOpenSearch && (
+            <button
+              type="button"
+              onClick={onOpenSearch}
+              title="Command search (⌘K)"
+              aria-label="Command search"
+              className="grid size-6 shrink-0 place-items-center rounded-full text-ink-tertiary transition-colors hover:bg-ink/[0.08] hover:text-ink"
+            >
+              <FilterFunnelIcon />
+            </button>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={onOpenCreate}
+          aria-label="New agent"
+          title="New agent"
+          className="grid size-9 shrink-0 place-items-center rounded-full bg-action text-action-foreground transition-transform duration-150 hover:brightness-95 active:scale-95"
+        >
+          <Plus className="size-4.5 stroke-[2]" />
+        </button>
+      </div>
+
+      <div className="flex shrink-0 items-center justify-between border-b border-line px-3">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab("all")}
+            aria-pressed={activeTab === "all"}
+            className={cn(
+              "relative inline-flex h-8 items-center gap-1.5 text-[13px] font-medium transition-colors",
+              activeTab === "all"
+                ? "text-ink"
+                : "text-ink-tertiary hover:text-ink-secondary",
+            )}
+          >
+            <span>All</span>
+            <span className="text-[11px] font-normal text-ink-tertiary tabular-nums">
+              {agents.length}
+            </span>
+            {activeTab === "all" && (
+              <span className="absolute right-0 bottom-0 left-0 h-[2px] rounded-full bg-ink" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("active")}
+            aria-pressed={activeTab === "active"}
+            className={cn(
+              "relative inline-flex h-8 items-center gap-1.5 text-[13px] font-medium transition-colors",
+              activeTab === "active"
+                ? "text-ink"
+                : "text-ink-tertiary hover:text-ink-secondary",
+            )}
+          >
+            <span>Active</span>
+            <span
+              className={cn(
+                "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[11px] font-medium tabular-nums",
+                activeTab === "active" && runningAgents.length > 0
+                  ? "bg-brand text-white"
+                  : "bg-menu-active text-ink-secondary",
+              )}
+            >
+              {runningAgents.length}
+            </span>
+            {activeTab === "active" && (
+              <span className="absolute right-0 bottom-0 left-0 h-[2px] rounded-full bg-ink" />
+            )}
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() =>
+            setSortMode((prev) => (prev === "recent" ? "name" : "recent"))
+          }
+          title={
+            sortMode === "recent" ? "Sorted by recent" : "Sorted by name (A–Z)"
+          }
+          aria-label="Toggle sort order"
+          className="grid size-7 place-items-center rounded-full text-ink-tertiary transition-colors hover:bg-ink/[0.06] hover:text-ink"
+        >
+          <SlidersIcon />
+        </button>
+      </div>
+
+      <div className="no-scrollbar flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2 py-2.5">
+        <div>
+          <div className="flex items-center justify-between px-2 pb-1.5">
+            <span className="text-[12px] font-medium text-ink-secondary">
+              {activeTab === "active" ? "Running" : "Agents"}
+            </span>
+            <Folder className="size-3.5 text-ink-tertiary" />
+          </div>
+
+          {agentsPending && (
+            <div className="flex flex-col gap-1 px-1">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-[58px] w-full rounded-[12px]" />
+              ))}
+            </div>
+          )}
+
+          {!agentsPending && filtered.length > 0 && (
+            <div className="flex flex-col gap-0.5">
+              {filtered.map((agent) => (
+                <WorkspacePanelAgentItem
+                  key={agent.id}
+                  agent={agent}
+                  isActive={pathname === `/agent/${agent.id}`}
+                  isRunning={
+                    activeStatuses[agent.id] === "running" ||
+                    activeStatuses[agent.id] === "typing"
+                  }
+                  onSelect={() => {
+                    if (
+                      typeof window !== "undefined" &&
+                      window.matchMedia("(max-width: 767px)").matches &&
+                      onToggleOpen
+                    ) {
+                      onToggleOpen();
+                    }
+                  }}
+                />
+              ))}
+            </div>
+          )}
+
+          {!agentsPending && filtered.length === 0 && (
+            <div className="px-3 py-8 text-center">
+              <p className="text-[13px] leading-5 text-ink-tertiary">
+                {query
+                  ? "No agents match your search"
+                  : activeTab === "active"
+                    ? "No agents running right now"
+                    : "No agents yet"}
+              </p>
+              {activeTab === "all" && !query && (
+                <button
+                  type="button"
+                  onClick={onOpenCreate}
+                  className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-full bg-action px-3.5 text-[13px] font-medium text-action-foreground transition hover:brightness-95"
+                >
+                  <Plus className="size-3.5" />
+                  New agent
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        <WorkspacePanelRoutines
+          activeSchedules={activeSchedules}
+          agentNameMap={agentNameMap}
+          onOpenSchedules={onOpenSchedules}
+        />
+      </div>
+
+      <WorkspacePanelHub
+        connectedAppsCount={connectedAppsCount}
+        activeSchedulesCount={activeSchedules.length}
+        setupReadyCount={setupReadyCount}
+        onOpenConnections={onOpenConnections}
+        onOpenSchedules={onOpenSchedules}
+        onOpenSetupGuide={onOpenSetupGuide ?? onOpenApiKeys}
+      />
+    </aside>
+  );
+}
