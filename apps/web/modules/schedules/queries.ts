@@ -63,3 +63,92 @@ export function useCreateScheduleMutation(agentId?: string | null) {
   });
 }
 
+export function useCreateAutoScheduleMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      agentId,
+      ...input
+    }: CreateNaturalScheduleInput & { agentId: string }) => {
+      const client = getClient();
+      const res = await (client.api as any).schedules.agents[":agentId"].auto.$post({
+        param: { agentId },
+        json: input,
+      });
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || "Failed to create scheduled task");
+      }
+      return (await res.json()) as { schedule: ScheduleItem };
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: scheduleKeys.all });
+      if (variables.agentId) {
+        queryClient.invalidateQueries({
+          queryKey: scheduleKeys.byAgent(variables.agentId),
+        });
+      }
+    },
+  });
+}
+
+export function useUpdateScheduleMutation(agentId?: string | null) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: UpdateScheduleInput;
+    }) => {
+      const client = getClient();
+      const res = await (client.api as any).schedules[":id"].$patch({
+        param: { id },
+        json: data,
+      });
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || "Failed to update schedule");
+      }
+      return (await res.json()) as { schedule: ScheduleItem };
+    },
+    onSuccess: (_, { id }) => {
+      queryClient.invalidateQueries({ queryKey: scheduleKeys.detail(id) });
+      queryClient.invalidateQueries({ queryKey: scheduleKeys.all });
+      if (agentId) {
+        queryClient.invalidateQueries({
+          queryKey: scheduleKeys.byAgent(agentId),
+        });
+      }
+    },
+  });
+}
+
+export function useDeleteScheduleMutation(agentId?: string | null) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const client = getClient();
+      const res = await (client.api as any).schedules[":id"].$delete({
+        param: { id },
+      });
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || "Failed to delete schedule");
+      }
+      return (await res.json()) as { schedule: ScheduleItem };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: scheduleKeys.all });
+      if (agentId) {
+        queryClient.invalidateQueries({
+          queryKey: scheduleKeys.byAgent(agentId),
+        });
+      }
+    },
+  });
+}
