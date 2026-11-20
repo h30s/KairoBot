@@ -116,3 +116,120 @@ export function DesktopLivePreview({
             <IconRefresh className="size-3.5" />
           </Button>
 
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            onClick={() => {
+              if (iframeSrc || liveViewUrl) {
+                window.open(
+                  iframeSrc || liveViewUrl!,
+                  "_blank",
+                  "noopener,noreferrer"
+                )
+              }
+            }}
+            title="Open Live View in full window"
+            aria-label="Open Live View in full window"
+            className="rounded-full text-muted-foreground hover:text-foreground"
+          >
+            <IconExternalLink className="size-3.5" />
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            onClick={() => setIsFullscreen(!isFullscreen)}
+            title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+            aria-label="Toggle Fullscreen"
+            className="rounded-full text-muted-foreground hover:text-foreground"
+          >
+            {isFullscreen ? (
+              <IconMinimize className="size-3.5" />
+            ) : (
+              <IconMaximize className="size-3.5" />
+            )}
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            onClick={onClose}
+            title="Close Preview"
+            aria-label="Close Preview"
+            className="rounded-full text-muted-foreground hover:text-foreground"
+          >
+            <IconX className="size-3.5" />
+          </Button>
+        </div>
+      </div>
+
+      {hitlPrompt && (
+        <div className="flex shrink-0 items-center justify-between gap-3 bg-red-700 px-3 py-1.5 text-primary-foreground text-white transition-all">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <div className="flex size-6 shrink-0 items-center justify-center rounded-full">
+              <Handshake className="size-4 animate-pulse" />
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <span className="text-xs font-semibold tracking-wider">
+                Your Input Needed
+              </span>
+              <span className="truncate text-xs font-medium opacity-80">
+                {hitlPrompt?.instruction}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1">
+            <Button
+              variant="ghost"
+              size="xs"
+              disabled={isSubmittingHitl}
+              onClick={() => onHitlResponse?.(hitlPrompt.runId, "skipped")}
+              className="h-7 text-xs"
+            >
+              Skip
+            </Button>
+            <Button
+              variant="secondary"
+              size="xs"
+              disabled={isSubmittingHitl}
+              onClick={() => onHitlResponse?.(hitlPrompt.runId, "completed")}
+              className="h-7 gap-1 text-xs"
+            >
+              {isSubmittingHitl ? (
+                <Spinner className="size-3" />
+              ) : (
+                <Check className="size-3" />
+              )}
+              I&apos;m Done
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <div className="relative flex flex-1 items-center justify-center overflow-auto bg-muted/20 p-4 sm:p-6">
+        {isLoading && (
+          <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-background/80 backdrop-blur-xs">
+            <Spinner className="size-5 text-primary" />
+            <span className="animate-pulse text-xs text-muted-foreground">
+              Connecting to Daytona live desktop session...
+            </span>
+          </div>
+        )}
+
+        <div className="relative flex aspect-[16/10] h-auto max-h-full w-full max-w-5xl items-center justify-center overflow-hidden rounded-[16px] border border-line bg-panel">
+          <iframe
+            key={iframeKey}
+            src={iframeSrc}
+            sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-downloads"
+            allow="clipboard-read; clipboard-write; autoplay; fullscreen"
+            className="relative z-0 size-full border-0"
+            onLoad={() => setIsLoading(false)}
+          />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export { DesktopLivePreview as BrowserLivePreview }
