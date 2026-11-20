@@ -86,3 +86,77 @@ export function UserMenu({
               name={name}
             />
 
+            <span className="min-w-0 flex-1 text-left group-data-[collapsible=icon]:hidden">
+              <span className="block max-w-30 truncate text-sm font-medium">
+                {name}
+              </span>
+            </span>
+            <ChevronDown className="ml-auto size-3! text-sidebar-accent-foreground/50" />
+          </DropdownMenuTrigger>
+
+          <DropdownMenuContent
+            side={isMobile ? "bottom" : "right"}
+            align="end"
+            sideOffset={8}
+            className="min-w-56"
+          >
+            <div className="flex items-center gap-2 px-2 py-1.5">
+              <Blobatar className="size-7! rounded-[8px]!" name={name} />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium">{name}</p>
+                <p className="truncate text-xs">{email}</p>
+              </div>
+            </div>
+            <DropdownMenuSeparator />
+            {onConnections && (
+              <DropdownMenuItem onClick={onConnections}>
+                <Plug2 />
+                Connections
+              </DropdownMenuItem>
+            )}
+
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>
+                {resolvedTheme === "dark" ? <Moon3 /> : <Sun2 />}
+                Theme
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="min-w-36">
+                <DropdownMenuItem onClick={() => setTheme("light")}>
+                  <Sun2 />
+                  Light
+                  {theme === "light" && <Check className="ml-auto size-3.5" />}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setTheme("dark")}>
+                  <Moon3 />
+                  Dark
+                  {theme === "dark" && <Check className="ml-auto size-3.5" />}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setTheme("system")}>
+                  <Devices />
+                  System
+                  {theme === "system" && <Check className="ml-auto size-3.5" />}
+                </DropdownMenuItem>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+
+            <DropdownMenuItem onClick={handleSettingsClick}>
+              <Setting />
+              Settings
+            </DropdownMenuItem>
+
+            <DropdownMenuItem variant="destructive" onClick={onSignOut}>
+              <Logout />
+              Log out
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </SidebarMenuItem>
+
+      <SettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen} />
+      <AllSchedulesDialog
+        open={schedulesOpen}
+        onOpenChange={setSchedulesOpen}
+      />
+    </SidebarMenu>
+  )
+}
