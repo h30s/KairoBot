@@ -78,3 +78,80 @@ export function WorkspacePanelRoutines({
   );
 }
 
+interface WorkspacePanelHubProps {
+  connectedAppsCount: number;
+  activeSchedulesCount: number;
+  setupReadyCount: number | null;
+  onOpenConnections?: () => void;
+  onOpenSchedules?: () => void;
+  onOpenSetupGuide?: () => void;
+}
+
+export function WorkspacePanelHub({
+  connectedAppsCount,
+  activeSchedulesCount,
+  setupReadyCount,
+  onOpenConnections,
+  onOpenSchedules,
+  onOpenSetupGuide,
+}: WorkspacePanelHubProps) {
+  return (
+    <div className="shrink-0 border-t border-line p-2.5">
+      <div className="space-y-2 rounded-[14px] bg-control p-2">
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={onOpenConnections}
+            className="flex items-center gap-2 rounded-[10px] bg-panel/70 px-2.5 py-2 text-left transition-colors hover:bg-raised"
+          >
+            <Plug2 className="size-3.5 shrink-0 text-ink-tertiary" />
+            <span className="min-w-0">
+              <span className="block text-[11.5px] leading-tight font-medium text-ink tabular-nums">
+                {connectedAppsCount}
+              </span>
+              <span className="block truncate text-[10px] text-ink-tertiary">
+                Apps
+              </span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenSchedules}
+            className="flex items-center gap-2 rounded-[10px] bg-panel/70 px-2.5 py-2 text-left transition-colors hover:bg-raised"
+          >
+            <ClockOutlineIcon />
+            <span className="min-w-0">
+              <span className="block text-[11.5px] leading-tight font-medium text-ink tabular-nums">
+                {activeSchedulesCount}
+              </span>
+              <span className="block truncate text-[10px] text-ink-tertiary">
+                Routines
+              </span>
+            </span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={onOpenSetupGuide}
+          className="flex w-full items-center justify-between gap-2 rounded-[10px] bg-panel/70 px-2.5 py-1.5 text-left transition-colors hover:bg-raised"
+        >
+          <span className="inline-flex min-w-0 items-center gap-1.5">
+            <Sparkle className="size-3.5 shrink-0 text-ink-tertiary" />
+            <span className="truncate text-[11.5px] font-medium text-ink-secondary">
+              Setup guide
+            </span>
+          </span>
+          {setupReadyCount !== null ? (
+            <span className="shrink-0 text-[11px] font-medium text-ink-tertiary tabular-nums">
+              {setupReadyCount}/3
+            </span>
+          ) : (
+            <ArrowRight className="size-3 shrink-0 text-ink-tertiary" />
+          )}
+        </button>
+      </div>
+    </div>
+  );
+}
