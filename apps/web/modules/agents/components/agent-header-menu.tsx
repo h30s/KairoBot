@@ -82,3 +82,88 @@ export function AgentHeaderMenu({
           <DropdownMenuItem onClick={() => setRenameOpen(true)}>
             <span>Rename Agent</span>
             <Edit className="ml-auto size-3.5" />
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={onOpenConfigure}>
+            <span>Configure Agent</span>
+            <Setting className="ml-auto size-3.5" />
+          </DropdownMenuItem>
+          {onOpenMemory && (
+            <DropdownMenuItem onClick={onOpenMemory}>
+              <span>Memory</span>
+              <IconBrain className="ml-auto size-3.5" />
+            </DropdownMenuItem>
+          )}
+          {onOpenConnections && (
+            <DropdownMenuItem onClick={onOpenConnections}>
+              <span>Connections</span>
+              <Plug2 className="ml-auto size-3.5" />
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            variant="destructive"
+            onClick={() => setDeleteOpen(true)}
+          >
+            <Trash2 className="size-4" />
+            <span>Delete Agent</span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <RenameAgentDialog
+        agent={selectedAgent}
+        open={renameOpen}
+        onOpenChange={setRenameOpen}
+        onSuccess={(updated) => {
+          queryClient.invalidateQueries({ queryKey: ["agents"] });
+          queryClient.invalidateQueries({
+            queryKey: ["agent", updated.id],
+          });
+          queryClient.setQueryData(["agent", updated.id], (old: any) =>
+            old ? { ...old, agent: updated } : old,
+          );
+          queryClient.setQueryData(["agents"], (old: any) => {
+            if (Array.isArray(old)) {
+              return old.map((a: Agent) =>
+                a.id === updated.id ? { ...a, ...updated } : a,
+              );
+            }
+            if (old?.agents) {
+              return {
+                ...old,
+                agents: old.agents.map((a: Agent) =>
+                  a.id === updated.id ? { ...a, ...updated } : a,
+                ),
+              };
+            }
+            return old;
+          });
+          onAgentRenamed?.(updated);
+        }}
+      />
+
+      <DeleteAgentDialog
+        agent={selectedAgent}
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        onSuccess={(id) => {
+          queryClient.invalidateQueries({ queryKey: ["agents"] });
+          queryClient.removeQueries({ queryKey: ["agent", id] });
+          queryClient.setQueryData(["agents"], (old: any) => {
+            if (Array.isArray(old)) {
+              return old.filter((a: Agent) => a.id !== id);
+            }
+            if (old?.agents) {
+              return {
+                ...old,
+                agents: old.agents.filter((a: Agent) => a.id !== id),
+              };
+            }
+            return old;
+          });
+          onAgentDeleted?.(id);
+        }}
+      />
+    </>
+  );
+}
