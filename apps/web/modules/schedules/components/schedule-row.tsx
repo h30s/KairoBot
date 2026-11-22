@@ -82,3 +82,64 @@ export function ScheduleRow({
         </div>
       </div>
 
+      <div
+        className="flex shrink-0 items-center gap-0.5"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          title={isPaused ? "Resume schedule" : "Pause schedule"}
+          aria-label={isPaused ? "Resume schedule" : "Pause schedule"}
+          onClick={() => onToggle(schedule)}
+          disabled={toggling}
+          className="text-muted-foreground hover:text-foreground"
+        >
+          {toggling ? (
+            <Spinner className="size-3" />
+          ) : isPaused ? (
+            <Play />
+          ) : (
+            <Pause />
+          )}
+        </Button>
+
+        <AlertDialog>
+          <AlertDialogTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                title="Delete schedule"
+                aria-label="Delete schedule"
+                disabled={deleting}
+                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              >
+                {deleting ? <Spinner className="size-3" /> : <Trash2 />}
+              </Button>
+            }
+          />
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete this schedule?</AlertDialogTitle>
+              <AlertDialogDescription>
+                &ldquo;{schedule.name}&rdquo; will stop running. This cannot be
+                undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={deleting}
+                onClick={() => onDelete(schedule.id)}
+                className="text-destructive-foreground bg-destructive hover:bg-destructive/90"
+              >
+                {deleting && <Spinner />} Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+    </div>
+  )
+}
