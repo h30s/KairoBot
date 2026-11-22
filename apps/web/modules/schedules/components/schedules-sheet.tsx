@@ -112,3 +112,135 @@ export function SchedulesSheet({
     React.useState<ScheduleItem | null>(null)
   const [selectedRun, setSelectedRun] = React.useState<RunRecord | null>(null)
 
+  const isLoading = isLoadingSchedules || isLoadingRuns
+  const hasItems =
+    schedules.length > 0 ||
+    queuedReminders.length > 0 ||
+    pastExecutions.length > 0
+
+  return (
+    <>
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent
+          side="right"
+          className="flex w-full! flex-col sm:max-w-sm!"
+        >
+          <SheetHeader>
+            <SheetTitle>Schedules</SheetTitle>
+            <SheetDescription>
+              Recurring jobs, queued reminders, and past runs for{" "}
+              <span className="font-medium text-foreground">
+                {agentName || "this agent"}
+              </span>
+              .
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className={cn("space-y-6 px-4 pb-6", SCROLL_CLASS)}>
+            {isLoading ? (
+              <div className="flex h-48 items-center justify-center">
+                <Spinner className="size-5" />
+              </div>
+            ) : !hasItems ? (
+              <SchedulesEmptyState />
+            ) : (
+              <>
+                {schedules.length > 0 && (
+                  <section>
+                    <GroupLabel count={schedules.length}>Recurring</GroupLabel>
+                    <div className="divide-y divide-line overflow-hidden rounded-[14px] bg-control">
+                      {schedules.map((schedule) => (
+                        <ScheduleRow
+                          key={schedule.id}
+                          schedule={schedule}
+                          toggling={
+                            updateScheduleMutation.isPending &&
+                            updateScheduleMutation.variables?.id === schedule.id
+                          }
+                          deleting={
+                            deleteScheduleMutation.isPending &&
+                            deleteScheduleMutation.variables === schedule.id
+                          }
+                          onToggle={handleToggleStatus}
+                          onDelete={handleDelete}
+                          onSelect={setSelectedSchedule}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {queuedReminders.length > 0 && (
+                  <section>
+                    <GroupLabel count={queuedReminders.length}>
+                      Queued
+                    </GroupLabel>
+                    <div className="divide-y divide-line overflow-hidden rounded-[14px] bg-control">
+                      {queuedReminders.map((run) => {
+                        const input = (run.input ?? {}) as QueuedInput
+                        return (
+                          <QueuedRow
+                            key={run.id}
+                            name={
+                              input.scheduledTaskName || "Scheduled reminder"
+                            }
+                            prompt={input.prompt || ""}
+                            scheduledFor={input.scheduledFor}
+                            onClick={() => setSelectedRun(run)}
+                          />
+                        )
+                      })}
+                    </div>
+                  </section>
+                )}
+
+                {pastExecutions.length > 0 && (
+                  <section>
+                    <GroupLabel count={pastExecutions.length}>
+                      History
+                    </GroupLabel>
+                    <div className="divide-y divide-line overflow-hidden rounded-[14px] bg-control">
+                      {pastExecutions.map((run) => {
+                        const input = (run.input ?? {}) as QueuedInput
+                        return (
+                          <HistoryRow
+                            key={run.id}
+                            name={
+                              input.scheduledTaskName || "Scheduled execution"
+                            }
+                            prompt={input.prompt || ""}
+                            status={
+                              run.status as "completed" | "failed" | "cancelled"
+                            }
+                            completedAt={run.completedAt}
+                            error={run.error}
+                            onClick={() => setSelectedRun(run)}
+                          />
+                        )
+                      })}
+                    </div>
+                  </section>
+                )}
+              </>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      <ScheduleDetailsDialog
+        schedule={selectedSchedule}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setSelectedSchedule(null)
+        }}
+      />
+
+      <ScheduleRunDialog
+        selectedRun={selectedRun}
+        agentId={agentId}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setSelectedRun(null)
+        }}
+      />
+    </>
+  )
+}
