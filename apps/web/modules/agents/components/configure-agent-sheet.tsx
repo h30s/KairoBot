@@ -109,3 +109,132 @@ export function ConfigureAgentSheet({
     }
   }, [selectedProvider, currentProviderModels, model])
 
+  const handleUpdate = (e: React.FormEvent) => {
+    e.preventDefault()
+    setSaveError(null)
+    setSaveSuccess(false)
+
+    updateMutation.mutate(
+      {
+        name: name.trim(),
+        description: description.trim() || undefined,
+        instructions: instructions.trim(),
+        model,
+      },
+      {
+        onSuccess: () => {
+          setSaveSuccess(true)
+          setTimeout(() => setSaveSuccess(false), 2500)
+        },
+        onError: (err) => {
+          setSaveError(err.message)
+        },
+      }
+    )
+  }
+
+  if (!agent) return null
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="right"
+        alwaysDark={false}
+        className="w-full max-w-[440px] bg-app sm:max-w-[440px]"
+      >
+        <SheetHeader>
+          <SheetTitle>Configure agent</SheetTitle>
+          <SheetDescription>
+            Adjust instructions, loop limits, and which tools this agent can
+            use.
+          </SheetDescription>
+        </SheetHeader>
+
+        <Tabs
+          defaultValue="general"
+          className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-4"
+        >
+          <TabsList className="grid w-full shrink-0 grid-cols-2">
+            <TabsTrigger value="general">Configuration</TabsTrigger>
+            <TabsTrigger value="tools">
+              Tools{tools.length ? ` (${tools.length})` : ""}
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="general" className={SCROLL_CLASS}>
+            <ConfigureAgentGeneralTab
+              name={name}
+              setName={setName}
+              description={description}
+              setDescription={setDescription}
+              instructions={instructions}
+              setInstructions={setInstructions}
+              model={model}
+              setModel={setModel}
+              selectedProvider={selectedProvider}
+              setSelectedProvider={setSelectedProvider}
+              providerKeys={providerKeys}
+              modelsByProvider={modelsByProvider}
+              currentProviderModels={currentProviderModels}
+              saveSuccess={saveSuccess}
+              saveError={saveError}
+              onSubmit={handleUpdate}
+            />
+          </TabsContent>
+
+          <TabsContent value="tools" className={SCROLL_CLASS}>
+            <ConfigureAgentToolsTab
+              tools={tools}
+              isLoadingTools={isLoadingTools}
+              toggleToolMutation={toggleToolMutation}
+            />
+          </TabsContent>
+        </Tabs>
+
+        <SheetFooter className="w-full flex-row">
+          <Button
+            type="submit"
+            form="configure-agent-form"
+            className="flex-1"
+            disabled={updateMutation.isPending}
+          >
+            {updateMutation.isPending && <Spinner data-icon="inline-start" />}
+            Save changes
+          </Button>
+
+          <Button
+            type="button"
+            variant="destructive"
+            size="icon"
+            onClick={() => setDeleteConfirmOpen(true)}
+          >
+            <IconTrash />
+          </Button>
+
+          <DeleteAgentDialog
+            agent={agent}
+            open={deleteConfirmOpen}
+            onOpenChange={setDeleteConfirmOpen}
+            onSuccess={(id) => {
+              queryClient.invalidateQueries({ queryKey: ["agents"] })
+              queryClient.removeQueries({ queryKey: ["agent", id] })
+              queryClient.setQueryData(["agents"], (old: any) => {
+                if (Array.isArray(old)) {
+                  return old.filter((a: Agent) => a.id !== id)
+                }
+                if (old?.agents) {
+                  return {
+                    ...old,
+                    agents: old.agents.filter((a: Agent) => a.id !== id),
+                  }
+                }
+                return old
+              })
+              onOpenChange(false)
+            }}
+          />
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  )
+}
