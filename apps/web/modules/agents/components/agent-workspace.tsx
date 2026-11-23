@@ -95,3 +95,97 @@ export function AgentWorkspace({ initialAgentId }: AgentWorkspaceProps) {
     toggle: () => {},
   })
 
+  const headerProps = React.useMemo(
+    () => ({
+      selectedAgent,
+      onOpenConfigure: openConfigure,
+      onOpenHistory: openHistory,
+      onOpenConnections: openConnections,
+      onOpenSchedules: openSchedules,
+      onOpenMemory: openMemory,
+    }),
+    [selectedAgent, openConfigure, openHistory, openConnections, openSchedules, openMemory]
+  )
+
+  return (
+    <ArtifactProvider
+      selectedArtifact={selectedArtifact}
+      onOpenArtifact={openArtifact}
+      onCloseArtifact={() => setSelectedArtifact(null)}
+    >
+      <SidebarInset className="flex flex-1 flex-col overflow-hidden">
+        {!selectedAgent && (
+          <MemoHeader
+            selectedAgent={null}
+            onOpenConfigure={openConfigure}
+            onOpenHistory={openHistory}
+            onOpenConnections={openConnections}
+            onOpenSchedules={openSchedules}
+            onOpenMemory={openMemory}
+            isBrowserActive={false}
+            isBrowserOpen={false}
+            onToggleBrowser={() => {}}
+          />
+        )}
+
+        <main className="relative flex flex-1 flex-col overflow-hidden">
+          {isLoadingAgents ||
+          (initialAgentId && !selectedAgent && agents.length > 0) ? (
+            <LoadingState label="Loading workspace agents..." />
+          ) : !selectedAgent ? (
+            <>
+              <AsciiChatBackground />
+              <AsciiKairoBotMark
+                respectSetting
+                className="absolute right-5 bottom-5 z-0 hidden opacity-60 sm:block"
+              />
+              <div className="relative z-10 flex flex-1 flex-col">
+                <EmptyState
+                  blobatarName="KairoBot"
+                  title="No agents yet"
+                  description="Create your first AI agent to coordinate tools, schedules, and multi-step tasks."
+                  actionLabel="Create agent"
+                  actionIcon={<IconPlus className="size-4" />}
+                  onAction={openCreate}
+                />
+              </div>
+            </>
+          ) : (
+            <ChatPane
+              key={selectedAgent.id}
+              agentId={selectedAgent.id}
+              agentName={selectedAgent.name}
+              onOpenArtifact={openArtifact}
+              onBrowserStateChange={setBrowserState}
+              headerProps={headerProps}
+            />
+          )}
+        </main>
+      </SidebarInset>
+
+      <WorkspaceModals
+        selectedAgent={selectedAgent}
+        selectedAgentId={selectedAgentId}
+        createDialogOpen={createDialogOpen}
+        setCreateDialogOpen={setCreateDialogOpen}
+        handleAgentCreated={handleAgentCreated}
+        configureSheetOpen={configureSheetOpen}
+        setConfigureSheetOpen={setConfigureSheetOpen}
+        historySheetOpen={historySheetOpen}
+        setHistorySheetOpen={setHistorySheetOpen}
+        inspectedRunId={inspectedRunId}
+        setInspectedRunId={setInspectedRunId}
+        connectionsSheetOpen={connectionsSheetOpen}
+        setConnectionsSheetOpen={setConnectionsSheetOpen}
+        schedulesSheetOpen={schedulesSheetOpen}
+        setSchedulesSheetOpen={setSchedulesSheetOpen}
+        memorySheetOpen={memorySheetOpen}
+        setMemorySheetOpen={setMemorySheetOpen}
+        selectedArtifact={selectedArtifact}
+        lastArtifact={lastArtifact.current}
+        handleArtifactOpenChange={handleArtifactOpenChange}
+        idleReady={idleReady}
+      />
+    </ArtifactProvider>
+  )
+}
