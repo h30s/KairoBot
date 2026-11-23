@@ -155,3 +155,140 @@ export function CreateAgentDialog({
               </div>
             </div>
 
+            <div className="flex items-center gap-1.5 pt-1">
+              <span
+                className={`h-1 flex-1 rounded-full transition-colors ${step === 0 ? "bg-action" : "bg-menu-active"}`}
+              />
+              <span
+                className={`h-1 flex-1 rounded-full transition-colors ${step === 1 ? "bg-action" : "bg-menu-active"}`}
+              />
+            </div>
+          </DialogHeader>
+
+          <div className="no-scrollbar max-h-[60vh] overflow-y-auto px-6 py-5">
+            {error && (
+              <div className="mb-4 rounded-[12px] bg-danger/10 px-3.5 py-2.5 text-[13px] text-danger ring-1 ring-danger/25">
+                {error}
+              </div>
+            )}
+
+            {step === 0 ? (
+              <FieldGroup className="gap-4">
+                <Field>
+                  <FieldLabel
+                    htmlFor="name"
+                    className="text-[13px] font-medium text-ink-secondary"
+                  >
+                    Name
+                  </FieldLabel>
+                  <Input
+                    id="name"
+                    autoFocus
+                    placeholder="e.g. Atlas, Scout, Pulse"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </Field>
+
+                <Field>
+                  <FieldLabel
+                    htmlFor="description"
+                    className="text-[13px] font-medium text-ink-secondary"
+                  >
+                    Role
+                  </FieldLabel>
+                  <Input
+                    id="description"
+                    placeholder="e.g. Researches topics and prepares summaries"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                  />
+                </Field>
+
+                <CreateAgentModelSelect
+                  availableModels={availableModels}
+                  model={model}
+                  onModelChange={setModel}
+                />
+              </FieldGroup>
+            ) : (
+              <FieldGroup className="gap-4">
+                <Field>
+                  <FieldLabel
+                    htmlFor="instructions"
+                    className="text-[13px] font-medium text-ink-secondary"
+                  >
+                    Instructions
+                  </FieldLabel>
+                  <Textarea
+                    id="instructions"
+                    rows={5}
+                    className="text-[13.5px] leading-[1.6]"
+                    value={instructions}
+                    onChange={(e) => setInstructions(e.target.value)}
+                    required
+                  />
+                </Field>
+
+                <CreateAgentScheduleField
+                  value={scheduledTask}
+                  onChange={setScheduledTask}
+                />
+              </FieldGroup>
+            )}
+          </div>
+
+          <DialogFooter className="border-t border-line bg-panel px-6 py-3.5">
+            {step === 0 ? (
+              <>
+                <Button
+                  key="cancel"
+                  type="button"
+                  variant="ghost"
+                  onClick={() => onOpenChange(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  key="continue"
+                  type="button"
+                  disabled={!name.trim()}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    setStep(1);
+                  }}
+                >
+                  Continue
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  key="back"
+                  type="button"
+                  variant="ghost"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    setStep(0);
+                  }}
+                >
+                  Back
+                </Button>
+                <Button
+                  key="create"
+                  type="submit"
+                  disabled={createMutation.isPending}
+                >
+                  {createMutation.isPending && (
+                    <Spinner data-icon="inline-start" />
+                  )}
+                  Create agent
+                </Button>
+              </>
+            )}
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
