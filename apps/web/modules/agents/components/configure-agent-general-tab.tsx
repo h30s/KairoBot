@@ -81,3 +81,93 @@ export function ConfigureAgentGeneralTab({
         </div>
       )}
 
+      {saveError && (
+        <div className="rounded-[12px] bg-danger/10 px-3.5 py-2.5 text-xs text-danger ring-1 ring-danger/25">
+          {saveError}
+        </div>
+      )}
+
+      <FieldGroup className="gap-4">
+        <Field>
+          <FieldLabel htmlFor="cfg-name">Agent name</FieldLabel>
+          <Input
+            id="cfg-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+          />
+        </Field>
+
+        <Field>
+          <FieldLabel htmlFor="cfg-desc">Description</FieldLabel>
+          <Input
+            id="cfg-desc"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Optional description"
+          />
+        </Field>
+
+        <Field>
+          <FieldLabel htmlFor="cfg-instructions">System instructions</FieldLabel>
+          <Textarea
+            id="cfg-instructions"
+            rows={8}
+            className="max-h-40 font-mono text-xs"
+            value={instructions}
+            onChange={(e) => setInstructions(e.target.value)}
+            required
+          />
+        </Field>
+
+        {providerKeys.length === 0 ? (
+          <div className="rounded-[12px] bg-warning/10 p-3 text-xs text-warning ring-1 ring-warning/25">
+            No LLM API keys configured yet. Please configure a provider in
+            Settings &gt; API Keys.
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3">
+            <Field>
+              <FieldLabel htmlFor="cfg-provider">Provider</FieldLabel>
+              <NativeSelect
+                id="cfg-provider"
+                value={selectedProvider}
+                onChange={(e) => {
+                  const newP = e.target.value
+                  setSelectedProvider(newP)
+                  const firstModel = modelsByProvider[newP]?.[0]?.id
+                  if (firstModel) setModel(firstModel)
+                }}
+                className="w-full text-xs"
+              >
+                {providerKeys.map((p) => (
+                  <NativeSelectOption key={p} value={p}>
+                    {modelsByProvider[p]?.[0]?.description ||
+                      PROVIDER_LABELS[p] ||
+                      p}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </Field>
+
+            <Field>
+              <FieldLabel htmlFor="cfg-model">Model</FieldLabel>
+              <NativeSelect
+                id="cfg-model"
+                value={model}
+                onChange={(e) => setModel(e.target.value)}
+                className="w-full text-xs"
+              >
+                {currentProviderModels.map((m) => (
+                  <NativeSelectOption key={m.id} value={m.id}>
+                    {m.displayName}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </Field>
+          </div>
+        )}
+      </FieldGroup>
+    </form>
+  )
+}
