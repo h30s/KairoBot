@@ -95,3 +95,107 @@ export function useLiveBrowserSession({
     return { runId: activeRunId, instruction }
   }, [activeRunId, activeRunSteps])
 
+  const [userExplicitlyToggled, setUserExplicitlyToggled] = React.useState(false)
+  const prevHitlRunIdRef = React.useRef<string | null>(null)
+
+  React.useEffect(() => {
+    if (activeHitlPrompt && prevHitlRunIdRef.current !== activeHitlPrompt.runId) {
+      prevHitlRunIdRef.current = activeHitlPrompt.runId
+      playRunAudioCue(activeHitlPrompt.runId, "attention")
+      setPreviewManuallyClosed(false)
+    } else if (!activeHitlPrompt) {
+      prevHitlRunIdRef.current = null
+      if (isAgentUsingScreen) {
+        setPreviewManuallyClosed(false)
+      }
+    } else if (isAgentUsingScreen) {
+      setPreviewManuallyClosed(false)
+    }
+  }, [isAgentUsingScreen, activeHitlPrompt])
+
+  const isBrowserClosed = React.useMemo(() => {
+    let closeStepIndex = -1
+    for (let i = activeRunSteps.length - 1; i >= 0; i--) {
+      if (activeRunSteps[i]?.toolName === "browser_close") {
+        closeStepIndex = i
+        break
+      }
+    }
+
+    if (closeStepIndex !== -1) {
+      let subsequentOpenIndex = -1
+      for (let i = closeStepIndex + 1; i < activeRunSteps.length; i++) {
+        const name = activeRunSteps[i]?.toolName
+        if (name === "browser_navigate" || name === "show_screen") {
+          subsequentOpenIndex = i
+          break
+        }
+      }
+      if (subsequentOpenIndex === -1) return true
+    }
+
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const msg = messages[i]
+      if (!msg) continue
+      const meta = msg.metadata as Record<string, any> | null
+      if (Array.isArray(meta?.steps)) {
+        for (let j = meta.steps.length - 1; j >= 0; j--) {
+          const step = meta.steps[j]
+          if (step?.toolName === "browser_close") return true
+          if (step?.toolName === "browser_navigate" || step?.toolName === "show_screen") return false
+        }
+      }
+    }
+    return false
+  }, [activeRunSteps, messages])
+
+  React.useEffect(() => {
+    if (isBrowserClosed) {
+      lastKnownBrowserRef.current = null
+    }
+  }, [isBrowserClosed])
+
+  const conversationActiveBrowser = conversationInfiniteData?.pages?.[0]?.activeBrowser as Record<string, any> | undefined | null
+
+  const hasLiveBrowser = Boolean(
+    !isBrowserClosed &&
+    liveBrowserData?.liveViewUrl &&
+    (Boolean(activeHitlPrompt) ||
+      (isActiveRun && isAgentUsingScreen) ||
+      userExplicitlyToggled ||
+      conversationActiveBrowser?.liveDebuggerFullscreenUrl ||
+      conversationActiveBrowser?.liveDebuggerUrl ||
+      conversationActiveBrowser?.liveViewUrl ||
+      conversationActiveBrowser?.vncUrl)
+  )
+
+  const isLivePreviewOpen = Boolean(
+    hasLiveBrowser &&
+    !previewManuallyClosed &&
+    (Boolean(activeHitlPrompt) ||
+      (isActiveRun && isAgentUsingScreen) ||
+      userExplicitlyToggled)
+  )
+
+  const toggleBrowser = React.useCallback(() => {
+    setPreviewManuallyClosed((prev) => {
+      const willClose = !prev
+      setUserExplicitlyToggled(!willClose)
+      return willClose
+    })
+  }, [])
+
+  const handleClosePreview = React.useCallback(() => {
+    lastKnownBrowserRef.current = null
+    setPreviewManuallyClosed(true)
+  }, [])
+
+  return {
+    liveBrowserData,
+    activeHitlPrompt,
+    hasLiveBrowser,
+    isLivePreviewOpen,
+    toggleBrowser,
+    handleClosePreview,
+  }
+}
