@@ -108,3 +108,105 @@ export function useAgentExecution({
       setLastTerminalRun(null);
       setExecutionError(null);
 
+      const optimisticMsg = createOptimisticMessage({
+        prompt,
+        conversationId: activeConversationId,
+        images,
+        attachments,
+      });
+      setOptimisticMessages((prev) => [...prev, optimisticMsg]);
+
+      triggerRunMutation.mutate(
+        { prompt, images, attachments, conversationId: activeConversationId },
+        {
+          onSuccess: (data) => {
+            if (data.run.conversationId && !activeConversationId) {
+              onConversationCreated?.(data.run.conversationId);
+            }
+            setActiveRunId(data.run.id);
+          },
+          onError: (err: any) => {
+            setIsOptimisticRunning(false);
+            setExecutionError(
+              err?.message || "Failed to start agent run. Please try again.",
+            );
+          },
+        },
+      );
+    },
+    [
+      agentId,
+      activeConversationId,
+      triggerRunMutation,
+      onConversationCreated,
+      resetStream,
+      setIsOptimisticRunning,
+      setLastTerminalRun,
+      setExecutionError,
+      setOptimisticMessages,
+      setActiveRunId,
+    ],
+  );
+
+  const cancelActiveRun = React.useCallback(() => {
+    resetStream();
+    if (!activeRunId) {
+      setIsOptimisticRunning(false);
+      return;
+    }
+    cancelRunMutation.mutate(activeRunId, {
+      onSettled: () => setIsOptimisticRunning(false),
+    });
+  }, [activeRunId, cancelRunMutation, resetStream, setIsOptimisticRunning]);
+
+  const activeRun = React.useMemo(() => {
+    const base = lastTerminalRun;
+    if (!base && activeRunId) {
+      return {
+        id: activeRunId,
+        userId: "",
+        agentId: agentId || "",
+        conversationId: activeConversationId,
+        status: streamStatus || "running",
+        triggerType: "manual",
+        input: null,
+        output: null,
+        error: null,
+        startedAt: new Date(),
+        completedAt: null,
+        createdAt: new Date(),
+      } as RunRecord;
+    }
+    if (base && streamStatus && base.status !== streamStatus) {
+      return { ...base, status: streamStatus };
+    }
+    return base;
+  }, [lastTerminalRun, activeRunId, agentId, activeConversationId, streamStatus]);
+
+  const activeRunSteps = streamingSteps;
+  const isActiveRun =
+    isOptimisticRunning ||
+    isStreaming ||
+    activeRunStatus === "queued" ||
+    activeRunStatus === "running";
+
+  return {
+    activeRunId,
+    activeRun,
+    activeRunSteps,
+    streamingText: streamingText || null,
+    isStreaming,
+    isActiveRun,
+    isOptimisticRunning,
+    optimisticMessages,
+    setOptimisticMessages,
+    lastTerminalRun,
+    activeRunData: null,
+    sendPrompt,
+    cancelActiveRun,
+    isSubmitting: triggerRunMutation.isPending,
+    isCancelling: cancelRunMutation.isPending,
+    executionError,
+    clearExecutionError,
+  };
+}
