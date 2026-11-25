@@ -78,3 +78,69 @@ export function useAgentStream({
             let eventType = "message";
             const dataLines: string[] = [];
 
+            const lines = rawMessage.split("\n");
+            for (const line of lines) {
+              if (line.startsWith(":")) {
+                continue;
+              }
+              if (line.startsWith("event:")) {
+                eventType = line.slice(6).trim();
+              } else if (line.startsWith("data:")) {
+                const content = line.startsWith("data: ")
+                  ? line.slice(6)
+                  : line.slice(5);
+                dataLines.push(content);
+              }
+            }
+
+            if (dataLines.length === 0) continue;
+            const dataStr = dataLines.join("\n");
+
+            try {
+              const data = JSON.parse(dataStr) as AgentStreamEvent;
+
+              if (typeof data.seq === "number") {
+                if (data.seq <= lastSeenSeq) continue;
+                lastSeenSeq = data.seq;
+              }
+
+              handleAgentStreamEvent(eventType, data, {
+                agentId,
+                queryClient,
+                onScheduleFired: onScheduleFiredRef.current,
+                onRunCreated: onRunCreatedRef.current,
+                onRunStatus: onRunStatusRef.current,
+              });
+            } catch {}
+          }
+        }
+
+        if (!abortController.signal.aborted) {
+          const delay = Math.min(2000 * Math.pow(1.5, retryCount), 15000);
+          retryCount++;
+          reconnectTimer = setTimeout(() => {
+            if (!abortController.signal.aborted) {
+              connect();
+            }
+          }, delay);
+        }
+      } catch (err: any) {
+        if (err.name === "AbortError" || abortController.signal.aborted) return;
+        const delay = Math.min(3000 * Math.pow(1.5, retryCount), 15000);
+        retryCount++;
+        reconnectTimer = setTimeout(() => {
+          if (!abortController.signal.aborted) {
+            connect();
+          }
+        }, delay);
+      }
+    };
+
+    connect();
+
+    return () => {
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      abortController.abort();
+    };
+  }, [agentId, enabled, queryClient]);
+}
