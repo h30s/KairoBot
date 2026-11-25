@@ -78,3 +78,97 @@ interface WorkspaceModalsProps {
   idleReady: boolean
 }
 
+export function WorkspaceModals({
+  selectedAgent,
+  selectedAgentId,
+  createDialogOpen,
+  setCreateDialogOpen,
+  handleAgentCreated,
+  configureSheetOpen,
+  setConfigureSheetOpen,
+  historySheetOpen,
+  setHistorySheetOpen,
+  inspectedRunId,
+  setInspectedRunId,
+  connectionsSheetOpen,
+  setConnectionsSheetOpen,
+  schedulesSheetOpen,
+  setSchedulesSheetOpen,
+  memorySheetOpen,
+  setMemorySheetOpen,
+  selectedArtifact,
+  lastArtifact,
+  handleArtifactOpenChange,
+  idleReady,
+}: WorkspaceModalsProps) {
+  const createMounted = useMountedOnce(createDialogOpen) || idleReady
+  const configureMounted = useMountedOnce(configureSheetOpen) || idleReady
+  const historyMounted = useMountedOnce(historySheetOpen) || idleReady
+  const connectionsMounted = useMountedOnce(connectionsSheetOpen) || idleReady
+  const schedulesMounted = useMountedOnce(schedulesSheetOpen) || idleReady
+  const memoryMounted = useMountedOnce(memorySheetOpen) || idleReady
+  const artifactMounted = useMountedOnce(Boolean(selectedArtifact)) || idleReady
+
+  return (
+    <>
+      {createMounted && (
+        <CreateAgentDialog
+          open={createDialogOpen}
+          onOpenChange={setCreateDialogOpen}
+          onAgentCreated={handleAgentCreated}
+        />
+      )}
+
+      {configureMounted && (
+        <ConfigureAgentSheet
+          agent={selectedAgent}
+          open={configureSheetOpen}
+          onOpenChange={setConfigureSheetOpen}
+        />
+      )}
+
+      {historyMounted && (
+        <RunHistorySheet
+          agentId={selectedAgentId}
+          open={historySheetOpen}
+          onOpenChange={setHistorySheetOpen}
+          selectedRunId={inspectedRunId}
+          onSelectRunId={setInspectedRunId}
+        />
+      )}
+
+      {connectionsMounted && (
+        <ConnectionsSheet
+          open={connectionsSheetOpen}
+          onOpenChange={setConnectionsSheetOpen}
+        />
+      )}
+
+      {schedulesMounted && (
+        <SchedulesSheet
+          agentId={selectedAgentId}
+          agentName={selectedAgent?.name}
+          open={schedulesSheetOpen}
+          onOpenChange={setSchedulesSheetOpen}
+        />
+      )}
+
+      {memoryMounted && (
+        <AgentMemorySheet
+          agentId={selectedAgentId}
+          agentName={selectedAgent?.name}
+          open={memorySheetOpen}
+          onOpenChange={setMemorySheetOpen}
+        />
+      )}
+
+      {artifactMounted && (
+        <ArtifactSheet
+          open={Boolean(selectedArtifact)}
+          onOpenChange={handleArtifactOpenChange}
+          artifact={selectedArtifact ?? lastArtifact}
+        />
+      )}
+    </>
+  )
+}
