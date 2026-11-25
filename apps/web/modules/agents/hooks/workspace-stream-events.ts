@@ -80,3 +80,88 @@ export function handleWorkspaceStreamEvent(ctx: WorkspaceEventContext) {
       return next;
     });
 
+    const outputText =
+      typeof data.output === "string"
+        ? data.output
+        : data.output?.text || data.output?.message;
+    const targetRunId = data.runId || data.run?.id;
+    const agentName = getAgentName(queryClient, agentId);
+    const scheduledName = targetRunId
+      ? scheduledRunNames.get(targetRunId)
+      : undefined;
+
+    if (status === "failed") {
+      playRunAudioCue(targetRunId, "error");
+      const fullError =
+        typeof data.error === "string"
+          ? data.error
+          : "Check run details for more info.";
+      toast.add({
+        title: `${agentName} · Run failed`,
+        description: fullError.slice(0, 72),
+        type: "error",
+        timeout: 8000,
+        data: {
+          agentLabel: agentName,
+          details: fullError.slice(0, 220),
+          onOpen: () => navigateToAgent(agentId),
+        },
+      });
+    } else if (status === "completed") {
+      if (textAsksQuestion(outputText)) {
+        playRunAudioCue(targetRunId, "attention");
+      }
+      if (scheduledName) {
+        scheduledRunNames.delete(targetRunId);
+        const cleanOutput = outputText
+          ? outputText.replace(/[#>*_`]/g, "").replace(/\s+/g, " ").trim()
+          : "";
+        toast.add({
+          title: `${scheduledName} · Ready`,
+          description: cleanOutput
+            ? cleanOutput.slice(0, 68)
+            : `New reply from ${agentName}`,
+          type: "success",
+          timeout: 7000,
+          data: {
+            agentLabel: `Agent: ${agentName}`,
+            details: cleanOutput ? cleanOutput.slice(0, 220) : undefined,
+            onOpen: () => navigateToAgent(agentId),
+          },
+        });
+      }
+    }
+
+    if (outputText) {
+      updateAgentLastMessage(queryClient, agentId, outputText);
+    } else {
+      queryClient.invalidateQueries({ queryKey: agentKeys.all });
+    }
+    return;
+  }
+
+  if (eventType === "schedule_fired" || data.type === "schedule_fired") {
+    setActiveAgentStatuses((prev) => ({ ...prev, [agentId]: "running" }));
+    const title = data.name || "Scheduled task";
+    const agentName = getAgentName(queryClient, agentId);
+    if (data.runId) scheduledRunNames.set(data.runId, title);
+    const promptDetail =
+      typeof data.prompt === "string"
+        ? data.prompt.replace(/\s+/g, " ").trim().slice(0, 200)
+        : undefined;
+    toast.add({
+      title,
+      description: "Started · running in background",
+      type: "info",
+      timeout: 6000,
+      data: {
+        agentLabel: `Agent: ${agentName}`,
+        details: promptDetail,
+        onOpen: () => navigateToAgent(agentId),
+      },
+    });
+    queryClient.invalidateQueries({ queryKey: scheduleKeys.all });
+    queryClient.invalidateQueries({ queryKey: scheduleKeys.byAgent(agentId) });
+    queryClient.invalidateQueries({ queryKey: runKeys.byAgent(agentId) });
+  }
+}
