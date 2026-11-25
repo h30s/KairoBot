@@ -77,3 +77,73 @@ export const ChatPane = React.memo(function ChatPane({
     })
   }, [hasLiveBrowser, isLivePreviewOpen, toggleBrowser, onBrowserStateChange])
 
+  const hitlMutation = useHitlResponseMutation()
+
+  const handleHitlResponse = React.useCallback(
+    (runId: string, action: "completed" | "skipped") => {
+      hitlMutation.mutate({
+        runId,
+        action,
+        contextKey: activeConversationId || agentId,
+      })
+    },
+    [hitlMutation, activeConversationId, agentId]
+  )
+
+  const placeholder = `Message ${agentName}`
+
+  return (
+    <div className="flex flex-1 flex-col overflow-hidden">
+      <ResizablePanelGroup direction="horizontal" className="h-full w-full">
+        <WorkspaceChatPanel
+          isLivePreviewOpen={isLivePreviewOpen}
+          headerProps={headerProps}
+          hasLiveBrowser={hasLiveBrowser}
+          toggleBrowser={toggleBrowser}
+          messages={messages}
+          activeRun={execution.activeRun}
+          activeRunSteps={execution.activeRunSteps}
+          cancelActiveRun={execution.cancelActiveRun}
+          isCancelling={execution.isCancelling}
+          agentName={agentName}
+          isOptimisticRunning={execution.isOptimisticRunning}
+          isChatLoading={isChatLoading}
+          onOpenArtifact={onOpenArtifact}
+          hasOlderMessages={!!hasOlderMessages}
+          isLoadingOlder={isLoadingOlder}
+          fetchNextPage={fetchNextPage}
+          executionError={execution.executionError}
+          clearExecutionError={execution.clearExecutionError}
+          replyTarget={replyTarget}
+          setReplyTarget={setReplyTarget}
+          handleToggleReaction={handleToggleReaction}
+          streamingText={execution.streamingText}
+          sendPrompt={execution.sendPrompt}
+          isSubmitting={execution.isSubmitting}
+          isActiveRun={execution.isActiveRun}
+          placeholder={placeholder}
+        />
+
+        {isLivePreviewOpen && (
+          <>
+            <ResizableHandle
+              withHandle
+              className="bg-border/60 transition-colors hover:bg-primary/40"
+            />
+            <WorkspaceDesktopPanel
+              isOpen={isLivePreviewOpen}
+              liveViewUrl={liveBrowserData?.liveViewUrl ?? null}
+              currentUrl={liveBrowserData?.currentUrl}
+              title={liveBrowserData?.title}
+              onClose={handleClosePreview}
+              hitlPrompt={activeHitlPrompt}
+              onHitlResponse={handleHitlResponse}
+              isSubmittingHitl={hitlMutation.isPending}
+              agentName={agentName}
+            />
+          </>
+        )}
+      </ResizablePanelGroup>
+    </div>
+  )
+})
