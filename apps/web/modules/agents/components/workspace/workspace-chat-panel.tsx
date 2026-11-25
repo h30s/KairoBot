@@ -72,3 +72,77 @@ export function WorkspaceChatPanel({
   clearExecutionError,
   replyTarget,
   setReplyTarget,
+  handleToggleReaction,
+  streamingText,
+  sendPrompt,
+  isSubmitting,
+  isActiveRun,
+  placeholder,
+}: WorkspaceChatPanelProps) {
+  return (
+    <ResizablePanel
+      defaultSize={isLivePreviewOpen ? 60 : 100}
+      minSize={35}
+      className="relative flex min-w-0 flex-col overflow-hidden bg-app"
+    >
+      <AsciiChatBackground />
+      <AsciiKairoBotMark
+        respectSetting
+        className="absolute right-4 bottom-20 z-0 hidden opacity-35 lg:block xl:opacity-45"
+      />
+
+      {headerProps && (
+        <MemoHeader
+          selectedAgent={headerProps.selectedAgent}
+          onOpenConfigure={headerProps.onOpenConfigure}
+          onOpenHistory={headerProps.onOpenHistory}
+          onOpenConnections={headerProps.onOpenConnections}
+          onOpenSchedules={headerProps.onOpenSchedules}
+          onOpenMemory={headerProps.onOpenMemory}
+          isBrowserActive={hasLiveBrowser}
+          isBrowserOpen={isLivePreviewOpen}
+          onToggleBrowser={toggleBrowser}
+          className="relative z-40 bg-app/80 backdrop-blur-md"
+        />
+      )}
+
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col">
+        <MemoTimeline
+          messages={messages}
+          activeRun={activeRun}
+          activeRunSteps={activeRunSteps}
+          onCancelRun={cancelActiveRun}
+          isCancelling={isCancelling}
+          agentName={agentName}
+          isOptimisticRunning={isOptimisticRunning}
+          isLoading={isChatLoading}
+          onOpenArtifact={onOpenArtifact}
+          hasOlderMessages={!!hasOlderMessages}
+          isLoadingOlder={isLoadingOlder}
+          onLoadOlderMessages={() => {
+            if (hasOlderMessages && !isLoadingOlder) {
+              fetchNextPage()
+            }
+          }}
+          executionError={executionError}
+          onDismissError={clearExecutionError}
+          onReply={setReplyTarget}
+          onReact={handleToggleReaction}
+          streamingText={streamingText}
+          onStarterPrompt={(prompt) => sendPrompt(prompt)}
+        />
+
+        <MemoComposer
+          onSend={sendPrompt}
+          isSubmitting={isSubmitting}
+          isActiveRun={isActiveRun}
+          onCancelRun={cancelActiveRun}
+          isCancelling={isCancelling}
+          placeholder={placeholder}
+          replyTarget={replyTarget}
+          onClearReply={() => setReplyTarget(null)}
+        />
+      </div>
+    </ResizablePanel>
+  )
+}
