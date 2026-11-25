@@ -75,3 +75,78 @@ export function useAgentExecutionSync({
           dismissedRunIds.current.add(ev.runId);
         }
         if (ev.runId && (activeRunId === ev.runId || !lastTerminalRun)) {
+          const runOutput =
+            ev.output || (streamingText ? { text: streamingText } : null);
+          setLastTerminalRun(
+            createTerminalRunRecord({
+              id: ev.runId,
+              agentId,
+              conversationId: ev.conversationId || activeConversationId,
+              status: ev.status,
+              output: runOutput,
+              error: ev.error,
+            }),
+          );
+        }
+        if (activeConversationId) {
+          queryClient.invalidateQueries({
+            queryKey: ["conversation", activeConversationId],
+          });
+        }
+        if (ev.conversationId && ev.conversationId !== activeConversationId) {
+          queryClient.invalidateQueries({
+            queryKey: ["conversation", ev.conversationId],
+          });
+        }
+        if (agentId) {
+          queryClient.invalidateQueries({
+            queryKey: ["conversations", agentId],
+          });
+        }
+        if (activeRunId === ev.runId) {
+          setActiveRunId(null);
+          setIsOptimisticRunning(false);
+        }
+      }
+    },
+  });
+
+  const seenCompletedRunIdsRef = React.useRef<Set<string>>(new Set());
+  React.useEffect(() => {
+    if (!activeConversationId || runs.length === 0) return;
+    let shouldInvalidate = false;
+    for (const r of runs) {
+      if (
+        r.conversationId === activeConversationId &&
+        (r.status === "completed" || r.status === "failed")
+      ) {
+        if (!seenCompletedRunIdsRef.current.has(r.id)) {
+          seenCompletedRunIdsRef.current.add(r.id);
+          shouldInvalidate = true;
+        }
+      }
+    }
+    if (shouldInvalidate) {
+      queryClient.invalidateQueries({
+        queryKey: ["conversation", activeConversationId],
+      });
+    }
+  }, [runs, activeConversationId, queryClient]);
+
+  React.useEffect(() => {
+    if (!activeRunId && runs.length > 0) {
+      const ongoingRun = runs.find(
+        (r) =>
+          !dismissedRunIds.current.has(r.id) &&
+          (r.status === "running" ||
+            (r.status === "queued" && r.triggerType !== "schedule")) &&
+          (!activeConversationId ||
+            !r.conversationId ||
+            r.conversationId === activeConversationId),
+      );
+      if (ongoingRun) {
+        setActiveRunId(ongoingRun.id);
+      }
+    }
+  }, [activeRunId, runs, activeConversationId, dismissedRunIds, setActiveRunId]);
+}
