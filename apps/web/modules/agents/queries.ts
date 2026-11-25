@@ -85,3 +85,116 @@ export function useAgentToolsQuery(
   });
 }
 
+export function useCreateAgentMutation(options?: {
+  onSuccess?: (agentId: string) => void;
+}) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (input: CreateAgentInput) => {
+      const client = getClient();
+      const res = await client.api.agents.$post({
+        json: {
+          name: input.name.trim(),
+          description: input.description?.trim() || undefined,
+          instructions: input.instructions.trim(),
+          model: input.model,
+          maxSteps: Number(input.maxSteps) || 10,
+          autonomy: input.autonomy || "manual",
+        },
+      });
+
+      if (!res.ok) {
+        const data = (await res.json()) as unknown as { error?: string };
+        throw new Error(data?.error || "Failed to create agent");
+      }
+
+      return (await res.json()) as { agent: { id: string } };
+    },
+    onSuccess: async (data) => {
+      await queryClient.invalidateQueries({ queryKey: agentKeys.all });
+      if (data?.agent?.id) {
+        options?.onSuccess?.(data.agent.id);
+      }
+    },
+  });
+}
+
+export function useUpdateAgentMutation(agentId: string | null | undefined) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (input: UpdateAgentInput) => {
+      if (!agentId) throw new Error("No agent selected");
+      const client = getClient();
+      const res = await client.api.agents[":id"].$patch({
+        param: { id: agentId },
+        json: {
+          name: input.name?.trim(),
+          description: input.description?.trim() || undefined,
+          instructions: input.instructions?.trim(),
+          model: input.model,
+          maxSteps: input.maxSteps ? Number(input.maxSteps) : undefined,
+        },
+      });
+
+      if (!res.ok) {
+        const data = (await res.json()) as unknown as { error?: string };
+        throw new Error(data?.error || "Failed to update agent");
+      }
+
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: agentKeys.all });
+      queryClient.invalidateQueries({ queryKey: agentKeys.detail(agentId) });
+    },
+  });
+}
+
+export function useDeleteAgentMutation(agentId: string | null | undefined) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () => {
+      if (!agentId) throw new Error("No agent selected");
+      const client = getClient();
+      const res = await client.api.agents[":id"].$delete({
+        param: { id: agentId },
+      });
+      if (!res.ok) throw new Error("Failed to delete agent");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: agentKeys.all });
+    },
+  });
+}
+
+export function useToggleAgentToolMutation(agentId: string | null | undefined) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      toolName,
+      provider,
+      enabled,
+    }: {
+      toolName: string;
+      provider: "internal" | "composio" | "mcp";
+      enabled: boolean;
+    }) => {
+      if (!agentId) throw new Error("No agent selected");
+      const client = getClient();
+      const res = await client.api.agents[":id"].tools.$post({
+        param: { id: agentId },
+        json: { toolName, provider, enabled },
+      });
+      if (!res.ok) throw new Error("Failed to update tool");
+      return (await res.json()) as Record<string, unknown>;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: agentKeys.tools(agentId) });
+    },
+  });
+}
