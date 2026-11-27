@@ -67,3 +67,113 @@ export function RunDetailView({ runId, agentId, onBack }: RunDetailViewProps) {
     )
   }
 
+  const { run, steps } = data
+  const currentStatus = streamStatus || run.status
+  const activeIsRunning =
+    currentStatus === "queued" || currentStatus === "running"
+  const inputText = getInputText(run.input)
+  const outputText = streamingText || getOutputText(run.output)
+  const displaySteps = streamingSteps.length > 0 ? streamingSteps : steps
+
+  return (
+    <div className="no-scrollbar max-h-[80vh] space-y-4 overflow-y-auto">
+      <div className="flex items-center justify-between">
+        <Button
+          size="xs"
+          variant="ghost"
+          onClick={onBack}
+          className="gap-1 text-xs -ml-2 text-muted-foreground hover:text-foreground"
+        >
+          <IconArrowLeft className="size-3.5" />
+          Back to history
+        </Button>
+        {isRunning && (
+          <Button
+            size="xs"
+            variant="destructive"
+            onClick={() => cancelMutation.mutate(run.id)}
+            disabled={cancelMutation.isPending}
+            className="gap-1 text-xs"
+          >
+            {cancelMutation.isPending ? (
+              <Spinner className="size-3" />
+            ) : (
+              <IconPlayerStop className="size-3" />
+            )}
+            Stop run
+          </Button>
+        )}
+      </div>
+
+      <div className="flex items-center justify-between rounded-[14px] bg-control px-4 py-3">
+        <RunStatusBadge status={run.status} />
+        <span className="text-xs text-muted-foreground">
+          {formatDuration(run.startedAt ?? run.createdAt, run.completedAt)}
+        </span>
+      </div>
+
+      <div className="space-y-1 text-xs">
+        <div className="flex justify-between py-1 text-muted-foreground">
+          <span>Started</span>
+          <span className="font-mono text-foreground">
+            {formatTimestamp(run.startedAt ?? run.createdAt)}
+          </span>
+        </div>
+        {run.completedAt && (
+          <div className="flex justify-between py-1 text-muted-foreground">
+            <span>Completed</span>
+            <span className="font-mono text-foreground">
+              {formatTimestamp(run.completedAt)}
+            </span>
+          </div>
+        )}
+        <div className="flex justify-between py-1 text-muted-foreground">
+          <span>Trigger</span>
+          <span className="font-mono text-foreground">{run.triggerType}</span>
+        </div>
+      </div>
+
+      {inputText && (
+        <div>
+          <p className="mb-1 text-[11px] font-medium text-muted-foreground">
+            Input prompt
+          </p>
+          <div className="rounded-[14px] bg-control p-3.5 text-[13px] leading-relaxed text-ink">
+            {inputText}
+          </div>
+        </div>
+      )}
+
+      {steps.length > 0 && (
+        <div>
+          <p className="mb-1 text-[11px] font-medium text-muted-foreground">
+            Tool execution steps ({steps.length})
+          </p>
+          <div className="rounded-[14px] bg-control p-3.5">
+            <ExecutionStepsCard steps={steps} isLive={isRunning} />
+          </div>
+        </div>
+      )}
+
+      {outputText && (
+        <div>
+          <p className="mb-1 text-[11px] font-medium text-muted-foreground">
+            Final output
+          </p>
+          <div className="typeset typeset-chat rounded-[14px] bg-control p-3.5 text-[13px] leading-relaxed text-ink">
+            <Markdown>{outputText}</Markdown>
+          </div>
+        </div>
+      )}
+
+      {run.error && (
+        <div>
+          <p className="mb-1 text-[11px] font-medium text-destructive">Error</p>
+          <div className="rounded-[14px] bg-danger/10 p-3.5 font-mono text-xs text-danger ring-1 ring-danger/25">
+            {run.error}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
