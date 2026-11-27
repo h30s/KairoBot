@@ -78,3 +78,84 @@ export function buildResearchPresentation(
   }
 }
 
+export function buildCommunicationPresentation(
+  steps: StepItem[],
+  isRunning: boolean,
+  isFailed: boolean
+): { title: string; summary?: string } {
+  const count = steps.length
+  const firstStep = steps[0]
+  const { label, detail } = formatToolStepLabel(
+    firstStep?.toolName,
+    firstStep?.status,
+    firstStep?.toolInput,
+    firstStep?.toolOutput
+  )
+
+  if (isRunning) {
+    return {
+      title: count > 1 ? "Sending communications…" : `${label}…`,
+      summary: detail,
+    }
+  }
+
+  if (isFailed) {
+    return {
+      title: "Communication attempt failed",
+      summary: detail,
+    }
+  }
+
+  if (count > 1) {
+    return {
+      title: "Sent communications",
+      summary: `${count} updates delivered`,
+    }
+  }
+
+  return {
+    title: label,
+    summary: detail,
+  }
+}
+
+export function buildDocumentPresentation(
+  steps: StepItem[],
+  isRunning: boolean,
+  isFailed: boolean
+): { title: string; summary?: string } {
+  const count = steps.length
+  const firstStep = steps[0]
+  const { label, detail } = formatToolStepLabel(
+    firstStep?.toolName,
+    firstStep?.status,
+    firstStep?.toolInput,
+    firstStep?.toolOutput
+  )
+
+  if (isRunning) {
+    return {
+      title: count > 1 ? "Updating documents…" : `${label}…`,
+      summary: detail,
+    }
+  }
+
+  if (isFailed) {
+    return {
+      title: "Document update failed",
+      summary: detail,
+    }
+  }
+
+  if (count > 1) {
+    return {
+      title: "Updated project files & records",
+      summary: `${count} modifications completed`,
+    }
+  }
+
+  return {
+    title: label,
+    summary: detail,
+  }
+}
