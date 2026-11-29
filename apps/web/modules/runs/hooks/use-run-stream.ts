@@ -109,3 +109,117 @@ export function useRunStream({
           throw new Error("No response body received from stream")
         }
 
+        const reader = res.body.getReader()
+        const decoder = new TextDecoder()
+        let buffer = ""
+
+        while (!abortController.signal.aborted && !isTerminated) {
+          const { done, value } = await reader.read()
+          if (done) break
+
+          retryCount = 0
+          buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n")
+          const messages = buffer.split("\n\n")
+          buffer = messages.pop() ?? ""
+
+          for (const rawMessage of messages) {
+            dispatchSseMessage(rawMessage, {
+              lastSeenSeq: seqTracker.lastSeenSeq,
+              accTextRef,
+              scheduleFlush,
+              callbacksRef,
+              setStreamingSteps,
+              setStatus,
+              setStreamingText,
+              setIsStreaming,
+              markTerminated: () => {
+                isTerminated = true
+              },
+            })
+          }
+        }
+
+        if (!abortController.signal.aborted && !isTerminated) {
+          if (retryCount < MAX_RETRIES) {
+            retryCount++
+            const delay = Math.min(800 * Math.pow(1.5, retryCount), 3000)
+            retryTimeout = setTimeout(connect, delay)
+            return
+          }
+        }
+      } catch (err: any) {
+        if (
+          err.name === "AbortError" ||
+          abortController.signal.aborted ||
+          isTerminated
+        ) {
+          return
+        }
+
+        if (retryCount < MAX_RETRIES) {
+          retryCount++
+          const delay = Math.min(800 * Math.pow(1.5, retryCount), 3000)
+          retryTimeout = setTimeout(connect, delay)
+          return
+        }
+
+        const fallback = await fetchRunTerminalFallback(
+          runId,
+          abortController.signal
+        )
+        if (fallback) {
+          const { run, steps } = fallback
+          isTerminated = true
+          setStatus(run.status)
+          const finalText =
+            (run.output as Record<string, any> | undefined)?.text ||
+            accTextRef.current
+          if (finalText) setStreamingText(finalText)
+          if (steps) setStreamingSteps(steps)
+          callbacksRef.current.onStatus?.({
+            status: run.status,
+            output: run.output,
+            error: run.error ?? undefined,
+          })
+          callbacksRef.current.onDone?.({
+            status: run.status,
+            output: run.output,
+          })
+          return
+        }
+
+        setIsStreaming(false)
+        onErrorRef.current?.(err)
+      } finally {
+        if (!abortController.signal.aborted && isTerminated) {
+          setIsStreaming(false)
+        }
+      }
+    }
+
+    connect()
+
+    return () => {
+      if (retryTimeout) clearTimeout(retryTimeout)
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
+      rafRef.current = null
+      abortController.abort()
+    }
+  }, [runId, scheduleFlush])
+
+  return {
+    streamingText,
+    streamingSteps,
+    isStreaming,
+    status,
+    resetStream: () => {
+      accTextRef.current = ""
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
+      rafRef.current = null
+      setStreamingText("")
+      setStreamingSteps([])
+      setIsStreaming(false)
+      setStatus(null)
+    },
+  }
+}
