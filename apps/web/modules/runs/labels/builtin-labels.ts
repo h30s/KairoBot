@@ -112,3 +112,121 @@ export function resolveBuiltinTool(
     }
   }
 
+  if (normalized === "manage_schedule") {
+    const action =
+      typeof inputObj?.action === "string" ? inputObj.action : "task"
+    if (isRunning) return { label: `Updating schedule (${action})...` }
+    if (isFailed) return { label: "Failed to update schedule" }
+    return { label: `Updated schedule (${action})` }
+  }
+
+  if (normalized === "get_current_time") {
+    if (isRunning) return { label: "Checking current time & timezone..." }
+    if (isFailed) return { label: "Failed checking time" }
+    return { label: "Checked current time" }
+  }
+
+  if (normalized === "calculate") {
+    const expr =
+      typeof inputObj?.expression === "string" ? inputObj.expression : null
+    if (isRunning) {
+      return {
+        label: expr
+          ? `Calculating "${truncateText(expr, 24)}"...`
+          : "Calculating...",
+      }
+    }
+    if (isFailed) return { label: "Calculation failed" }
+    return {
+      label: expr
+        ? `Calculated "${truncateText(expr, 24)}"`
+        : "Calculated result",
+    }
+  }
+
+  if (normalized === "get_weather") {
+    const loc =
+      typeof inputObj?.location === "string" ? inputObj.location : null
+    if (isRunning) {
+      return {
+        label: loc
+          ? `Checking weather for ${loc}...`
+          : "Checking weather forecast...",
+      }
+    }
+    if (isFailed) return { label: "Failed fetching weather" }
+    return {
+      label: loc ? `Checked weather for ${loc}` : "Checked weather forecast",
+    }
+  }
+
+  if (normalized === "wikipedia_search") {
+    const query = typeof inputObj?.query === "string" ? inputObj.query : null
+    if (isRunning) {
+      return {
+        label: query
+          ? `Searching Wikipedia for "${truncateText(query, 30)}"...`
+          : "Searching Wikipedia...",
+      }
+    }
+    if (isFailed) return { label: "Wikipedia search failed" }
+    return {
+      label: query
+        ? `Searched Wikipedia for "${truncateText(query, 30)}"`
+        : "Found Wikipedia article",
+    }
+  }
+
+  if (normalized === "currency_converter") {
+    if (isRunning) return { label: "Converting currency rates..." }
+    if (isFailed) return { label: "Currency conversion failed" }
+    return { label: "Converted currency rates" }
+  }
+
+  if (normalized === "unit_converter") {
+    if (isRunning) return { label: "Converting units..." }
+    if (isFailed) return { label: "Unit conversion failed" }
+    return { label: "Converted units" }
+  }
+
+  if (normalized === "dns_lookup") {
+    const domain = typeof inputObj?.domain === "string" ? inputObj.domain : null
+    if (isRunning) {
+      return {
+        label: domain
+          ? `Looking up DNS for ${domain}...`
+          : "Performing DNS lookup...",
+      }
+    }
+    if (isFailed) return { label: "DNS lookup failed" }
+    return {
+      label: domain ? `Looked up DNS for ${domain}` : "Performed DNS lookup",
+    }
+  }
+
+  if (normalized === "json_parser") {
+    if (isRunning) return { label: "Parsing JSON payload..." }
+    if (isFailed) return { label: "Failed parsing JSON" }
+    return { label: "Parsed JSON payload" }
+  }
+
+  if (normalized === "text_analyzer") {
+    if (isRunning) return { label: "Analyzing text..." }
+    if (isFailed) return { label: "Failed text analysis" }
+    return { label: "Analyzed text" }
+  }
+
+  if (normalized === "transform_text") {
+    if (isRunning) return { label: "Transforming text format..." }
+    if (isFailed) return { label: "Text transformation failed" }
+    return { label: "Transformed text format" }
+  }
+
+  if (normalized === "generate_uuid" || normalized === "random_generator") {
+    if (isRunning) return { label: "Generating value..." }
+    if (isFailed) return { label: "Value generation failed" }
+    return { label: "Generated value" }
+  }
+
+  return null
+}
