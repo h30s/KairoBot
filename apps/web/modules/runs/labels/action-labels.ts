@@ -117,3 +117,119 @@ export function parseActionTool(
     return { label: `Drafted ${item} on ${appName}` }
   }
 
+  if (
+    actionRaw.includes("send") ||
+    actionRaw.includes("post") ||
+    actionRaw.includes("publish") ||
+    actionRaw.includes("create")
+  ) {
+    if (appRaw === "gmail" || actionRaw.includes("mail")) {
+      const recipient =
+        extractStringDeep(inputObj, ["to", "recipient", "email"]) ||
+        extractStringDeep(outputObj, ["to", "recipient"])
+      if (isRunning) {
+        return {
+          label: recipient
+            ? `Sending email to ${recipient}...`
+            : "Sending email...",
+        }
+      }
+      if (isFailed) return { label: "Failed to send email" }
+      return {
+        label: recipient ? `Sent email to ${recipient}` : "Sent email",
+      }
+    }
+
+    if (
+      actionRaw.includes("blog") ||
+      actionRaw.includes("article") ||
+      actionRaw.includes("story") ||
+      actionRaw.includes("post")
+    ) {
+      if (isRunning) return { label: `Posting blog to ${appName}...` }
+      if (isFailed) return { label: `Failed posting blog to ${appName}` }
+      return { label: `Posted blog to ${appName}` }
+    }
+
+    if (
+      actionRaw.includes("issue") ||
+      actionRaw.includes("pr") ||
+      actionRaw.includes("pull_request")
+    ) {
+      const entity = actionRaw.includes("pr") ? "pull request" : "issue"
+      if (isRunning) return { label: `Creating ${entity} on ${appName}...` }
+      if (isFailed) return { label: `Failed creating ${entity} on ${appName}` }
+      return { label: `Created ${entity} on ${appName}` }
+    }
+
+    if (actionRaw.includes("message")) {
+      const channel =
+        extractStringDeep(inputObj, ["channel", "to", "recipient", "thread"]) ||
+        extractStringDeep(outputObj, ["channel", "to"])
+      if (isRunning) {
+        return {
+          label: channel
+            ? `Sending message to ${channel} on ${appName}...`
+            : `Sending message on ${appName}...`,
+        }
+      }
+      if (isFailed) return { label: `Failed sending message on ${appName}` }
+      return {
+        label: channel
+          ? `Sent message to ${channel} on ${appName}`
+          : `Sent message on ${appName}`,
+      }
+    }
+
+    const item = extractTargetEntity(actionRaw)
+    let actionVerbRunning = "Creating"
+    let actionVerbDone = "Created"
+
+    if (actionRaw.includes("send")) {
+      actionVerbRunning = "Sending"
+      actionVerbDone = "Sent"
+    } else if (actionRaw.includes("post") || actionRaw.includes("publish")) {
+      actionVerbRunning = "Posting"
+      actionVerbDone = "Posted"
+    }
+
+    if (isRunning) {
+      return {
+        label: item
+          ? `${actionVerbRunning} ${item} on ${appName}...`
+          : `${actionVerbRunning} on ${appName}...`,
+      }
+    }
+    if (isFailed) {
+      return { label: `Failed action on ${appName}` }
+    }
+    return {
+      label: item
+        ? `${actionVerbDone} ${item} on ${appName}`
+        : `${actionVerbDone} on ${appName}`,
+    }
+  }
+
+  if (actionRaw.includes("delete") || actionRaw.includes("remove")) {
+    const item = extractTargetEntity(actionRaw) || "item"
+    if (isRunning) return { label: `Deleting ${item} from ${appName}...` }
+    if (isFailed) return { label: `Failed deleting ${item} from ${appName}` }
+    return { label: `Deleted ${item} from ${appName}` }
+  }
+
+  if (
+    actionRaw.includes("update") ||
+    actionRaw.includes("edit") ||
+    actionRaw.includes("modify")
+  ) {
+    const item = extractTargetEntity(actionRaw) || "item"
+    if (isRunning) return { label: `Updating ${item} on ${appName}...` }
+    if (isFailed) return { label: `Failed updating ${item} on ${appName}` }
+    return { label: `Updated ${item} on ${appName}` }
+  }
+
+  const readableAction = humanizeIdentifier(actionRaw)
+  if (isRunning) return { label: `${appName}: ${readableAction}...` }
+  if (isFailed) return { label: `${appName}: ${readableAction} failed` }
+  return { label: `${appName}: ${readableAction}` }
+}
