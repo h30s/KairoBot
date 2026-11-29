@@ -83,3 +83,113 @@ export function useCancelRunMutation(agentId?: string | null) {
   });
 }
 
+export function useTriggerAgentRunMutation(
+  agentId: string | null | undefined,
+  activeConversationId?: string | null,
+) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      prompt,
+      images,
+      attachments,
+      conversationId,
+    }: {
+      prompt: string;
+      images?: string[];
+      attachments?: Array<{
+        url: string;
+        path: string;
+        name: string;
+        mimeType: string;
+        sizeBytes?: number;
+      }>;
+      conversationId?: string | null;
+    }) => {
+      if (!agentId) throw new Error("No agent selected");
+      const timezone =
+        typeof Intl !== "undefined"
+          ? Intl.DateTimeFormat().resolvedOptions().timeZone
+          : undefined;
+      const locale =
+        typeof navigator !== "undefined" ? navigator.language : undefined;
+      const now = new Date();
+      const localTime = now.toString();
+      const client = getClient();
+      const res = await client.api.agents[":id"].runs.$post({
+        param: { id: agentId },
+        json: {
+          prompt,
+          images: images && images.length > 0 ? images : undefined,
+          attachments:
+            attachments && attachments.length > 0 ? attachments : undefined,
+          conversationId: conversationId || undefined,
+          clientContext: {
+            timezone,
+            localTime,
+            locale,
+          },
+        },
+      });
+
+      if (!res.ok) {
+        const data = (await res.json()) as { error?: string };
+        throw new Error(data?.error || "Failed to trigger run");
+      }
+
+      return (await res.json()) as {
+        run: {
+          id: string;
+          status: RunRecord["status"];
+          conversationId?: string | null;
+        };
+      };
+    },
+    onSuccess: (data) => {
+      if (agentId && !activeConversationId && data.run.conversationId) {
+        queryClient.invalidateQueries({
+          queryKey: ["conversations", agentId],
+        });
+      }
+    },
+  });
+}
+
+export function useHitlResponseMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      runId,
+      action = "completed",
+      notes,
+      contextKey,
+    }: {
+      runId: string;
+      action?: "completed" | "skipped";
+      notes?: string;
+      contextKey?: string;
+    }) => {
+      const client = getClient();
+      const res = await client.api.runs[":id"].hitl.$post({
+        param: { id: runId },
+        json: {
+          action,
+          notes,
+          contextKey,
+        },
+      });
+
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(data?.error || "Failed to submit user interaction");
+      }
+
+      return res.json();
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: runKeys.detail(variables.runId) });
+    },
+  });
+}
