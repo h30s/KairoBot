@@ -74,3 +74,119 @@ export function ArtifactIcon({
   }
 }
 
+export function ArtifactPreview({
+  artifact,
+  htmlClassName,
+  mediaClassName,
+  fitContent = false,
+}: {
+  artifact: ParsedArtifact
+  htmlClassName?: string
+  mediaClassName?: string
+  fitContent?: boolean
+}) {
+  switch (artifact.type) {
+    case "html":
+      return (
+        <HtmlSandbox
+          code={artifact.content}
+          className={htmlClassName}
+          fitContent={fitContent}
+          isStreaming={artifact.isStreaming}
+        />
+      )
+
+    case "svg":
+      return (
+        <SvgSandbox
+          svg={artifact.content}
+          className={mediaClassName}
+          fitContent={fitContent}
+          isStreaming={artifact.isStreaming}
+        />
+      )
+
+    case "mermaid":
+      return (
+        <MermaidSandbox
+          code={artifact.content}
+          className={mediaClassName}
+          isStreaming={artifact.isStreaming}
+        />
+      )
+
+    default:
+      return null
+  }
+}
+
+export function useCopy(content: string) {
+  const [copied, setCopied] = React.useState(false)
+  const timeout = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  React.useEffect(() => {
+    return () => {
+      if (timeout.current) {
+        clearTimeout(timeout.current)
+      }
+    }
+  }, [])
+
+  const copy = React.useCallback(
+    async (event: React.MouseEvent) => {
+      event.stopPropagation()
+
+      try {
+        await navigator.clipboard.writeText(content)
+        setCopied(true)
+
+        if (timeout.current) {
+          clearTimeout(timeout.current)
+        }
+
+        timeout.current = setTimeout(() => {
+          setCopied(false)
+        }, 2000)
+      } catch (error) {
+        console.error("Failed to copy artifact code:", error)
+      }
+    },
+    [content]
+  )
+
+  return { copied, copy }
+}
+
+export function useThumbnailFrame() {
+  const ref = React.useRef<HTMLDivElement>(null)
+  const [width, setWidth] = React.useState(0)
+  const [visible, setVisible] = React.useState(false)
+
+  React.useEffect(() => {
+    const element = ref.current
+    if (!element) return
+
+    const resizeObserver = new ResizeObserver(([entry]) => {
+      setWidth(entry?.contentRect.width ?? 0)
+    })
+    resizeObserver.observe(element)
+
+    const intersectionObserver = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          setVisible(true)
+          intersectionObserver.disconnect()
+        }
+      },
+      { rootMargin: "300px" }
+    )
+    intersectionObserver.observe(element)
+
+    return () => {
+      resizeObserver.disconnect()
+      intersectionObserver.disconnect()
+    }
+  }, [])
+
+  return { ref, width, visible }
+}
