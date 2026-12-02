@@ -99,3 +99,129 @@ export async function exportMarkdownAsDocx(content: string, title: string) {
     })
   )
 
+  const rawLines = content.split("\n")
+  let inCodeBlock = false
+  let codeBuffer: string[] = []
+
+  for (const line of rawLines) {
+    const trimmed = line.trim()
+
+    if (trimmed.startsWith("```")) {
+      if (inCodeBlock) {
+        paragraphs.push(
+          new Paragraph({
+            children: [
+              new TextRun({
+                text: codeBuffer.join("\n"),
+                font: "Consolas",
+                size: 20,
+                color: "1E293B",
+              }),
+            ],
+            shading: { fill: "F1F5F9" },
+            spacing: { before: 120, after: 120 },
+          })
+        )
+        codeBuffer = []
+        inCodeBlock = false
+      } else {
+        inCodeBlock = true
+      }
+      continue
+    }
+
+    if (inCodeBlock) {
+      codeBuffer.push(line)
+      continue
+    }
+
+    if (!trimmed) {
+      paragraphs.push(new Paragraph({ text: "", spacing: { after: 100 } }))
+      continue
+    }
+
+    if (line.startsWith("# ")) {
+      paragraphs.push(
+        new Paragraph({
+          text: formatMarkdownLine(line.replace(/^#\s+/, "")),
+          heading: HeadingLevel.HEADING_1,
+          spacing: { before: 240, after: 120 },
+        })
+      )
+    } else if (line.startsWith("## ")) {
+      paragraphs.push(
+        new Paragraph({
+          text: formatMarkdownLine(line.replace(/^##\s+/, "")),
+          heading: HeadingLevel.HEADING_2,
+          spacing: { before: 200, after: 100 },
+        })
+      )
+    } else if (line.startsWith("### ")) {
+      paragraphs.push(
+        new Paragraph({
+          text: formatMarkdownLine(line.replace(/^###\s+/, "")),
+          heading: HeadingLevel.HEADING_3,
+          spacing: { before: 160, after: 80 },
+        })
+      )
+    } else if (line.startsWith("- ") || line.startsWith("* ")) {
+      paragraphs.push(
+        new Paragraph({
+          bullet: { level: 0 },
+          children: parseInlineRuns(line.replace(/^[-*]\s+/, ""), TextRun),
+          spacing: { after: 60 },
+        })
+      )
+    } else if (/^\d+\.\s+/.test(line)) {
+      paragraphs.push(
+        new Paragraph({
+          children: parseInlineRuns(line.replace(/^\d+\.\s+/, ""), TextRun),
+          spacing: { after: 60 },
+        })
+      )
+    } else if (line.startsWith("> ")) {
+      paragraphs.push(
+        new Paragraph({
+          children: parseInlineRuns(line.replace(/^>\s+/, ""), TextRun, { italic: true }),
+          border: {
+            left: { color: "3B82F6", size: 16, style: BorderStyle.SINGLE, space: 10 },
+          },
+          spacing: { before: 80, after: 80 },
+        })
+      )
+    } else {
+      paragraphs.push(
+        new Paragraph({
+          children: parseInlineRuns(line, TextRun),
+          spacing: { after: 120 },
+        })
+      )
+    }
+  }
+
+  const doc = new Document({
+    sections: [
+      {
+        properties: {
+          page: {
+            margin: {
+              top: 1440,
+              right: 1440,
+              bottom: 1440,
+              left: 1440,
+            },
+          },
+        },
+        children: paragraphs,
+      },
+    ],
+  })
+
+  const blob = await Packer.toBlob(doc)
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement("a")
+  link.href = url
+  link.download = `${slugify(title || "document")}.docx`
+  link.click()
+  URL.revokeObjectURL(url)
+}
