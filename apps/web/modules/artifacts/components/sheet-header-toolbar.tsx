@@ -106,3 +106,127 @@ export function SheetHeaderToolbar({
         </SheetDescription>
       </div>
 
+      <div className="flex shrink-0 items-center gap-1">
+        {isFileArtifact ? (
+          <Button
+            variant="secondary"
+            size="xs"
+            onClick={onDownload}
+            className="h-7 px-2"
+          >
+            <IconDownload />
+            <span>Download</span>
+          </Button>
+        ) : (
+          <ButtonGroup>
+            <Button
+              variant="secondary"
+              size="xs"
+              onClick={onCopy}
+              className="h-7 px-2"
+            >
+              {copied ? <IconCheck /> : null}
+              {copied ? "Copied" : "Copy"}
+            </Button>
+
+            <ButtonGroupSeparator />
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label="More actions"
+                className={buttonVariants({
+                  variant: "secondary",
+                  size: "icon-xs",
+                  className: "size-7",
+                })}
+              >
+                <IconChevronDown />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                {onDownloadPng && (
+                  <DropdownMenuItem onClick={onDownloadPng}>
+                    Download as PNG
+                  </DropdownMenuItem>
+                )}
+
+                {!isFileArtifact && (
+                  <DropdownMenuItem onClick={onDownload}>
+                    Download as {typeLabel}
+                  </DropdownMenuItem>
+                )}
+
+                {artifact.type === "html" && (
+                  <>
+                    <DropdownMenuItem onClick={onExportPdf}>
+                      Export as PDF
+                    </DropdownMenuItem>
+
+                    <DropdownMenuItem
+                      onClick={() => {
+                        const blob = new Blob([artifact.content], {
+                          type: "text/html",
+                        })
+                        const url = URL.createObjectURL(blob)
+                        const link = document.createElement("a")
+                        link.href = url
+                        link.download = `${slugify(artifact.title)}.html`
+                        link.click()
+                        URL.revokeObjectURL(url)
+                      }}
+                    >
+                      Export as HTML
+                    </DropdownMenuItem>
+                  </>
+                )}
+
+                {isMarkdownDoc && (
+                  <>
+                    <DropdownMenuItem onClick={onExportPdf}>
+                      Export as PDF
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={onExportDocx}>
+                      Export as Word (.docx)
+                    </DropdownMenuItem>
+                  </>
+                )}
+
+                {isFileArtifact && (
+                  <DropdownMenuItem onClick={onCopy}>
+                    {copied ? "Copied" : "Copy content"}
+                  </DropdownMenuItem>
+                )}
+
+                {onPublish && (
+                  <DropdownMenuItem onClick={() => onPublish(artifact)}>
+                    Publish artifact
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </ButtonGroup>
+        )}
+
+        <Button
+          variant="secondary"
+          size="icon-xs"
+          onClick={onToggleMaximize}
+          aria-label={maximized ? "Restore size" : "Expand"}
+          title={maximized ? "Restore" : "Expand"}
+          className="hidden size-7 sm:flex"
+        >
+          {maximized ? <IconArrowsDiagonalMinimize2 /> : <IconArrowsDiagonal />}
+        </Button>
+
+        <Button
+          variant="secondary"
+          size="icon-xs"
+          onClick={onClose}
+          aria-label="Close"
+          title="Close"
+          className="size-7"
+        >
+          <IconX />
+        </Button>
+      </div>
+    </div>
+  )
+}
