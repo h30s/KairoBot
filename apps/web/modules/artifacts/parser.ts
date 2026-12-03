@@ -1,0 +1,90 @@
+import {
+  ARTIFACT_REGEX,
+  type ContentSegment,
+  parseAttributes,
+  type ParsedArtifact,
+  resolveArtifactMeta,
+} from "./parser-utils"
+
+export * from "./parser-utils"
+
+export function parseArtifacts(content: string): {
+  segments: ContentSegment[]
+  artifacts: ParsedArtifact[]
+} {
+  const segments: ContentSegment[] = []
+  const artifacts: ParsedArtifact[] = []
+
+  let lastIndex = 0
+  ARTIFACT_REGEX.lastIndex = 0
+
+  let match = ARTIFACT_REGEX.exec(content)
+  while (match !== null) {
+    const [fullMatch, rawAttrs = "", rawContent = ""] = match
+    const matchIndex = match.index
+
+    if (matchIndex > lastIndex) {
+      const text = content.slice(lastIndex, matchIndex)
+      if (text.trim().length > 0) {
+        segments.push({
+          id: `seg-text-${segments.length}-${lastIndex}`,
+          type: "text",
+          text,
+        })
+      }
+    }
+
+    const meta = resolveArtifactMeta(rawAttrs, rawContent)
+
+    const artifact: ParsedArtifact = {
+      id: `artifact-${artifacts.length + 1}-${meta.title.toLowerCase().replace(/[^a-z0-9]/g, "-")}`,
+      type: meta.type,
+      title: meta.title,
+      content: meta.cleanContent,
+      mode: meta.mode,
+      isStreaming: false,
+      source: meta.rawSource,
+      fileType: meta.fileType,
+      size: meta.rawSize,
+      createdAt: meta.rawCreatedAt,
+      updatedAt: meta.rawUpdatedAt,
+    }
+
+    artifacts.push(artifact)
+    segments.push({
+      id: `seg-art-${artifact.id}`,
+      type: "artifact",
+      artifact,
+    })
+
+    lastIndex = matchIndex + fullMatch.length
+    match = ARTIFACT_REGEX.exec(content)
+  }
+
+  if (lastIndex < content.length) {
+    const remaining = content.slice(lastIndex)
+
+    const streamingOpenMatch = /<kairobot-artifact\s+([^>]*?)>([\s\S]*)$/i.exec(
+      remaining
+    )
+
+    const streamingTagMatch = !streamingOpenMatch
+      ? /<kairobot-artifact(\s+[^>]*)?$/i.exec(remaining)
+      : null
+
+    if (streamingOpenMatch) {
+      const matchIndex = streamingOpenMatch.index
+      const rawAttrs = streamingOpenMatch[1] || ""
+      const rawContent = streamingOpenMatch[2] || ""
+
+      if (matchIndex > 0) {
+        const text = remaining.slice(0, matchIndex)
+        if (text.trim().length > 0) {
+          segments.push({
+            id: `seg-text-${segments.length}-${lastIndex}`,
+            type: "text",
+            text,
+          })
+        }
+      }
+
