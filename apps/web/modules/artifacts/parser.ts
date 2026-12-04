@@ -88,3 +88,89 @@ export function parseArtifacts(content: string): {
         }
       }
 
+      const meta = resolveArtifactMeta(rawAttrs, rawContent)
+      const cleanContent = meta.cleanContent.replace(
+        /<\/kairobot-artifact?[\s\S]*$/i,
+        ""
+      )
+
+      const artifactIndex = artifacts.length + 1
+      const artifact: ParsedArtifact = {
+        id: `artifact-${artifactIndex}-${meta.title.toLowerCase().replace(/[^a-z0-9]/g, "-")}`,
+        type: meta.type,
+        title: meta.title,
+        content: cleanContent,
+        mode: meta.mode,
+        isStreaming: true,
+        source: meta.rawSource,
+        fileType: meta.fileType,
+        size: meta.rawSize,
+        createdAt: meta.rawCreatedAt,
+        updatedAt: meta.rawUpdatedAt,
+      }
+
+      artifacts.push(artifact)
+      segments.push({
+        id: `seg-art-${artifact.id}`,
+        type: "artifact",
+        artifact,
+      })
+    } else if (streamingTagMatch) {
+      const matchIndex = streamingTagMatch.index
+      const rawAttrs = streamingTagMatch[1] || ""
+
+      if (matchIndex > 0) {
+        const text = remaining.slice(0, matchIndex)
+        if (text.trim().length > 0) {
+          segments.push({
+            id: `seg-text-${segments.length}-${lastIndex}`,
+            type: "text",
+            text,
+          })
+        }
+      }
+
+      const {
+        type: rawType,
+        title: rawTitle,
+        mode: rawMode,
+      } = parseAttributes(rawAttrs)
+
+      const typeLower = (rawType || "html").toLowerCase().trim()
+      const type: "html" | "svg" | "mermaid" =
+        typeLower === "svg" || typeLower === "mermaid" ? typeLower : "html"
+
+      const title = (
+        rawTitle || `Creating ${type.toUpperCase()} Artifact...`
+      ).trim()
+      const mode = rawMode === "inline" ? "inline" : "card"
+      const artifactIndex = artifacts.length + 1
+
+      const artifact: ParsedArtifact = {
+        id: `artifact-${artifactIndex}-${title.toLowerCase().replace(/[^a-z0-9]/g, "-")}`,
+        type,
+        title,
+        content: "",
+        mode,
+        isStreaming: true,
+      }
+
+      artifacts.push(artifact)
+      segments.push({
+        id: `seg-art-${artifact.id}`,
+        type: "artifact",
+        artifact,
+      })
+    } else {
+      if (remaining.trim().length > 0) {
+        segments.push({
+          id: `seg-text-end-${lastIndex}`,
+          type: "text",
+          text: remaining,
+        })
+      }
+    }
+  }
+
+  return { segments, artifacts }
+}
