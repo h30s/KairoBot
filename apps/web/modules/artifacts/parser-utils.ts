@@ -70,3 +70,94 @@ export function parseAttributes(rawAttrs: string = ""): {
   return attrs
 }
 
+export function resolveArtifactMeta(
+  rawAttrs: string,
+  rawContent: string
+): {
+  type: "html" | "svg" | "mermaid" | "file"
+  title: string
+  cleanContent: string
+  mode: "inline" | "card"
+  fileType?: string
+  rawSource?: string
+  rawSize?: string
+  rawCreatedAt?: string
+  rawUpdatedAt?: string
+} {
+  const {
+    type: rawType,
+    title: rawTitle,
+    mode: rawMode,
+    source: rawSource,
+    size: rawSize,
+    filetype: rawFileType,
+    createdat: rawCreatedAt,
+    updatedat: rawUpdatedAt,
+  } = parseAttributes(rawAttrs)
+
+  const typeLower = (rawType || "html").toLowerCase().trim()
+  const type: "html" | "svg" | "mermaid" | "file" =
+    typeLower === "svg" || typeLower === "mermaid" || typeLower === "file"
+      ? typeLower
+      : "html"
+
+  const title = (
+    rawTitle ||
+    (type === "file" && rawSource
+      ? rawSource.split("/").pop() || "Document"
+      : `${type.toUpperCase()} Artifact`)
+  ).trim()
+  const cleanContent = (rawContent || "").trim()
+  const titleLower = title.toLowerCase()
+  const isBigTask =
+    type === "html" &&
+    (titleLower.includes("portfolio") ||
+      titleLower.includes("landing page") ||
+      titleLower.includes("website") ||
+      titleLower.includes("dashboard") ||
+      titleLower.includes("game") ||
+      titleLower.includes("store") ||
+      titleLower.includes("e-commerce") ||
+      titleLower.includes("app") ||
+      titleLower.includes("resume") ||
+      titleLower.includes("presentation") ||
+      cleanContent.length > 2500)
+
+  const mode: "inline" | "card" =
+    type === "file"
+      ? "inline"
+      : isBigTask
+        ? "card"
+        : rawMode === "inline"
+          ? "inline"
+          : rawMode === "card"
+            ? "card"
+            : type === "mermaid" || type === "svg"
+              ? "inline"
+              : "card"
+
+  const titleExt =
+    title.includes(".") && title.lastIndexOf(".") < title.length - 1
+      ? title.split(".").pop()?.toLowerCase()
+      : undefined
+
+  const fileType =
+    rawFileType ||
+    (rawSource && rawSource.includes(".")
+      ? rawSource.split(".").pop()?.toLowerCase()
+      : type === "file" && titleExt && KNOWN_EXTS.has(titleExt)
+        ? titleExt
+        : undefined)
+
+  return {
+    type,
+    title,
+    cleanContent,
+    mode,
+    fileType,
+    rawSource,
+    rawSize,
+    rawCreatedAt,
+    rawUpdatedAt,
+  }
+}
