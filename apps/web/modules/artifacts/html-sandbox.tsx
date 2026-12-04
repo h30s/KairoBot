@@ -147,3 +147,103 @@ export function HtmlSandbox({
     return result
   }, [activeCode, theme, fitContent])
 
+  const iframeRef = React.useRef<HTMLIFrameElement>(null)
+
+  const [size, setSize] = React.useState<{
+    width: number
+    height: number
+  } | null>(null)
+
+  React.useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      if (event.source !== iframeRef.current?.contentWindow) {
+        return
+      }
+
+      const data = event.data
+      if (!data) return
+
+      if (data.type === "kairobot:send-prompt" && typeof data.prompt === "string" && data.prompt.trim()) {
+        window.dispatchEvent(
+          new CustomEvent("kairobot:send-prompt", {
+            detail: { prompt: data.prompt.trim() },
+          })
+        )
+        return
+      }
+
+      if (!fitContent) return
+
+      if (data.type !== "kairobot-artifact-size") {
+        return
+      }
+
+      const width = Number(data.width)
+      const height = Number(data.height)
+
+      if (
+        !Number.isFinite(width) ||
+        !Number.isFinite(height) ||
+        width <= 0 ||
+        height <= 0
+      ) {
+        return
+      }
+
+      setSize({
+        width: Math.min(width, maxWidth),
+        height,
+      })
+    }
+
+    window.addEventListener("message", handleMessage)
+
+    return () => {
+      window.removeEventListener("message", handleMessage)
+    }
+  }, [fitContent, maxWidth])
+
+  if (fitContent) {
+    const width = Math.min(size?.width ?? initialWidth, maxWidth)
+
+    const height = size?.height ?? (isStreaming ? 180 : 80)
+
+    return (
+      <iframe
+        ref={iframeRef}
+        srcDoc={srcDoc}
+        sandbox="allow-scripts allow-modals allow-forms"
+        scrolling="no"
+        title="Artifact Sandbox"
+        className={className}
+        style={{
+          display: "block",
+          width: `${width}px`,
+          height: `${height}px`,
+          minHeight: isStreaming ? "120px" : undefined,
+          maxWidth: "100%",
+          border: 0,
+          overflow: "hidden",
+          transition: "height 0.15s ease-out",
+        }}
+      />
+    )
+  }
+
+  return (
+    <div
+      className={
+        className ??
+        "flex h-full min-h-[400px] w-full flex-col overflow-hidden rounded-md border border-border bg-background"
+      }
+    >
+      <iframe
+        ref={iframeRef}
+        srcDoc={srcDoc}
+        sandbox="allow-scripts allow-modals allow-forms"
+        className="size-full flex-1 border-0"
+        title="Artifact Sandbox"
+      />
+    </div>
+  )
+}
