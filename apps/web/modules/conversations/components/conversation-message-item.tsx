@@ -98,3 +98,143 @@ export const ConversationMessageItem = React.memo(
         agentName,
       });
 
+    const {
+      selectedText,
+      selectionPosition,
+      handleMouseUp,
+      handleReplySelected,
+      handleReply,
+    } = useMessageSelection({
+      text,
+      isUser,
+      agentName,
+      messageId: message.id,
+      onReply,
+      bubbleRef,
+    });
+
+    return (
+      <ContextMenu
+        open={isContextOpen}
+        onOpenChange={() => setIsContextOpen(!isContextOpen)}
+      >
+        <ContextMenuTrigger className="block w-full">
+          {isUser ? (
+            <div
+              data-align="end"
+              className="group/message mx-auto flex w-full max-w-[52rem] justify-end px-5 py-1.5"
+            >
+              <div
+                ref={bubbleRef}
+                onMouseUp={handleMouseUp}
+                className="relative flex max-w-[78%] min-w-0 flex-col items-end gap-1"
+              >
+                <MessageSelectionToolbar
+                  position={selectionPosition}
+                  selectedText={selectedText}
+                  onReply={() => handleReplySelected()}
+                />
+
+                <UserAttachments
+                  images={images}
+                  attachments={attachments}
+                  onOpenArtifact={onOpenArtifact}
+                />
+
+                {text && (
+                  <p className="w-fit rounded-[20px] border border-line bg-bubble-user px-4 py-2.5 text-[15px] leading-[22px] whitespace-pre-wrap text-bubble-user-ink">
+                    {text}
+                  </p>
+                )}
+
+                <MessageReactions
+                  reactions={reactions}
+                  align="end"
+                  isUser={true}
+                  agentName={agentName}
+                />
+
+                <div className="min-h-5">
+                  <MessageActions
+                    isUser={true}
+                    createdAt={message.createdAt}
+                    onCopy={handleCopy}
+                    onShare={handleShare}
+                    copied={copied}
+                    shared={shared}
+                    onReact={handleReaction}
+                  />
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div
+              data-align="start"
+              className="group/message mx-auto grid w-full max-w-[52rem] grid-cols-[36px_minmax(0,1fr)] gap-x-2.5 gap-y-1 px-5 py-1.5"
+            >
+              <div className="col-start-2 row-start-1 px-3">
+                <span
+                  className="text-[13px] leading-[18px] font-medium"
+                  style={{ color: agentColor }}
+                >
+                  {agentName}
+                </span>
+              </div>
+
+              <div className="col-start-1 row-start-2 flex items-end justify-center pb-0.5">
+                <Blobatar
+                  name={agentName}
+                  alt={agentName}
+                  className="size-8! rounded-[10px]!"
+                />
+              </div>
+
+              <div
+                ref={bubbleRef}
+                onMouseUp={handleMouseUp}
+                className="relative col-start-2 row-start-2 flex min-w-0 flex-col gap-2"
+              >
+                <MessageSelectionToolbar
+                  position={selectionPosition}
+                  selectedText={selectedText}
+                  onReply={() => handleReplySelected()}
+                />
+
+                <MessagePartsView
+                  messageParts={messageParts}
+                  reactions={reactions}
+                  agentName={agentName}
+                  onOpenArtifact={onOpenArtifact}
+                  onReact={handleReaction}
+                />
+              </div>
+
+              <div className="col-start-2 row-start-3 min-h-5 px-1">
+                <MessageActions
+                  isUser={false}
+                  createdAt={message.createdAt}
+                  onCopy={handleCopy}
+                  onShare={handleShare}
+                  copied={copied}
+                  shared={shared}
+                  onReact={handleReaction}
+                />
+              </div>
+            </div>
+          )}
+        </ContextMenuTrigger>
+
+        <MessageContextMenuContent
+          isUser={isUser}
+          selectedText={selectedText}
+          onCopy={handleCopy}
+          onReply={handleReply}
+          onShare={handleShare}
+          onDownload={handleDownload}
+          onReact={handleReaction}
+          onClose={() => setIsContextOpen(false)}
+        />
+      </ContextMenu>
+    );
+  },
+);
