@@ -84,3 +84,122 @@ export const CHART_COMPAT_SCRIPT = String.raw`
     } catch (e) {}
   }
 
+  function applyDatasetColors(config) {
+    var colors = getChartColors();
+
+    if (!colors.length || !config) {
+      return config;
+    }
+
+    var datasets =
+      config.data &&
+      Array.isArray(config.data.datasets)
+        ? config.data.datasets
+        : null;
+
+    if (!datasets) {
+      return config;
+    }
+
+    datasets.forEach(function (dataset, index) {
+      var color = colors[index % colors.length];
+
+      if (!dataset.backgroundColor) {
+        dataset.backgroundColor = color;
+      }
+
+      if (!dataset.borderColor) {
+        dataset.borderColor = color;
+      }
+
+      if (
+        config.type === "line" ||
+        config.type === "scatter"
+      ) {
+        if (!dataset.backgroundColor) {
+          dataset.backgroundColor = color;
+        }
+
+        if (!dataset.borderColor) {
+          dataset.borderColor = color;
+        }
+      }
+    });
+
+    return config;
+  }
+
+  function wrap(Original) {
+    try {
+      applyTheme(Original);
+    } catch (e) {}
+
+    function Wrapped(ctx, config) {
+      var resolved = resolve(config);
+      resolved = applyDatasetColors(resolved);
+
+      return new Original(ctx, resolved);
+    }
+
+    Wrapped.prototype = Original.prototype;
+    Object.setPrototypeOf(Wrapped, Original);
+
+    return Wrapped;
+  }
+
+  Object.defineProperty(window, "Chart", {
+    configurable: true,
+
+    get: function () {
+      return current;
+    },
+
+    set: function (value) {
+      current =
+        value && value.defaults
+          ? wrap(value)
+          : value;
+    }
+  });
+})();
+`
+
+export const AUTO_HEIGHT_SCRIPT = String.raw`
+(function () {
+  var last = 0;
+  function post() {
+    var h = Math.ceil(document.body.getBoundingClientRect().height);
+    if (h && h !== last) {
+      last = h;
+      window.parent.postMessage({ type: "kairobot:artifact-height", height: h }, "*");
+    }
+  }
+  function start() {
+    new ResizeObserver(post).observe(document.body);
+    post();
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", start);
+  } else {
+    start();
+  }
+})();
+`
+
+export const ARTIFACT_ACTION_SCRIPT = String.raw`
+(function () {
+  window.sendPrompt = function (prompt, options) {
+    if (!prompt) return;
+    window.parent.postMessage({
+      type: "kairobot:send-prompt",
+      prompt: String(prompt),
+      options: options || {}
+    }, "*");
+  };
+
+  window.askQuestion = function (questionOrData) {
+    var prompt = typeof questionOrData === "string" ? questionOrData : JSON.stringify(questionOrData);
+    window.sendPrompt(prompt);
+  };
+})();
+`
