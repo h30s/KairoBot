@@ -131,3 +131,145 @@ export function ConversationTimeline({
     streamingText,
   ]);
 
+  const { topSentinelRef, viewportRef, handleScroll } = useConversationScroll({
+    messages: displayMessages,
+    isLoading,
+    hasOlderMessages,
+    isLoadingOlder,
+    onLoadOlderMessages,
+  });
+
+  return (
+    <MessageScrollerProvider defaultScrollPosition="end" autoScroll>
+      <MessageScroller className="flex-1">
+        <MessageScrollerViewport
+          ref={viewportRef}
+          onScroll={handleScroll}
+          className="border-none outline-none"
+        >
+          <MessageScrollerContent className="w-full space-y-0 py-0">
+            <div
+              ref={topSentinelRef}
+              className="pointer-events-none h-1 w-full"
+            />
+
+            <div className="mx-auto w-full max-w-[52rem] px-5">
+              <ConversationTimelineLoadOlder
+                hasOlderMessages={hasOlderMessages}
+                isLoadingOlder={isLoadingOlder}
+                onLoadOlderMessages={onLoadOlderMessages}
+              />
+            </div>
+
+            {isLoading ? (
+              <div className="space-y-6 py-30">
+                <Spinner className="mx-auto size-6" />
+              </div>
+            ) : displayMessages.length === 0 &&
+              !activeRun &&
+              !executionError ? (
+              <ConversationTimelineEmpty
+                agentName={agentName}
+                onPickPrompt={onStarterPrompt}
+              />
+            ) : null}
+
+            {!isLoading &&
+              displayMessages.map((msg, idx) => {
+                const prev = idx > 0 ? displayMessages[idx - 1] : null;
+                const msgTime = msg.createdAt
+                  ? new Date(msg.createdAt).getTime()
+                  : null;
+                const prevTime = prev?.createdAt
+                  ? new Date(prev.createdAt).getTime()
+                  : null;
+                const showDivider =
+                  msgTime !== null &&
+                  (prevTime === null || msgTime - prevTime > 20 * 60 * 1000);
+
+                return (
+                  <MessageScrollerItem
+                    key={msg.id}
+                    id={`message-${msg.id}`}
+                    data-message-id={msg.id}
+                    messageId={msg.id}
+                  >
+                    {showDivider && msg.createdAt && (
+                      <div className="flex justify-center px-5 pt-4 pb-2">
+                        <span className="text-[12px] leading-4 text-ink-tertiary tabular-nums">
+                          {formatDividerTimestamp(msg.createdAt)}
+                        </span>
+                      </div>
+                    )}
+                    <ConversationMessageItem
+                      message={msg}
+                      agentName={agentName}
+                      onOpenArtifact={onOpenArtifact}
+                      onReply={onReply}
+                      onReact={onReact}
+                    />
+                  </MessageScrollerItem>
+                );
+              })}
+
+            {!isLoading &&
+            isActiveRunOngoing &&
+            !isCurrentRunAlreadyRendered ? (
+              <MessageScrollerItem
+                key={`live-status-${activeRun?.id || "current"}`}
+                id={`live-status-${activeRun?.id || "current"}`}
+              >
+                <div className="mx-auto w-full max-w-[52rem] px-5 py-2">
+                  <ConversationLiveStatus
+                    agentName={agentName}
+                    activeRun={activeRun}
+                    activeRunSteps={activeRunSteps}
+                    isActiveRunOngoing={true}
+                  />
+                </div>
+              </MessageScrollerItem>
+            ) : null}
+
+            {!isActiveRunOngoing &&
+              activeRun &&
+              (activeRun.status === "failed" ||
+                activeRun.status === "cancelled") && (
+                <MessageScrollerItem key={`terminal-${activeRun.id}`}>
+                  <div className="mx-auto w-full max-w-[52rem] px-5 py-2">
+                    <ConversationLiveStatus
+                      agentName={agentName}
+                      activeRun={activeRun}
+                      activeRunSteps={[]}
+                      isActiveRunOngoing={false}
+                    />
+                  </div>
+                </MessageScrollerItem>
+              )}
+
+            {executionError && !activeRun?.error && (
+              <MessageScrollerItem key="execution-error">
+                <div className="mx-auto w-full max-w-[52rem] px-5 py-2">
+                  <ConversationTimelineError
+                    error={executionError}
+                    onDismiss={onDismissError}
+                  />
+                </div>
+              </MessageScrollerItem>
+            )}
+          </MessageScrollerContent>
+        </MessageScrollerViewport>
+        <MessageScrollerButton className="rounded-full border border-line bg-menu! text-ink">
+          {activeRun?.status === "running" ? (
+            <div className="flex items-center gap-1 py-0">
+              <div className="animate-bounce-pulse size-1 rounded-full bg-foreground delay-75" />
+              <div className="animate-bounce-pulse size-1 rounded-full bg-foreground delay-150" />
+              <div className="animate-bounce-pulse size-1 rounded-full bg-foreground delay-200" />
+            </div>
+          ) : (
+            <ChevronDown />
+          )}
+        </MessageScrollerButton>
+      </MessageScroller>
+    </MessageScrollerProvider>
+  );
+}
