@@ -81,3 +81,77 @@ export function MessageActions({
             {createdAt ? formatMsgTime(createdAt) : ""}
           </span>
 
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              openOnHover
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="size-6 text-muted-foreground hover:text-foreground"
+                  title="Add reaction"
+                  aria-label="Add reaction"
+                >
+                  <SmileCircle className="size-3" />
+                </Button>
+              }
+            />
+            <DropdownMenuContent
+              align="start"
+              side="top"
+              className="no-scrollbar flex w-full"
+            >
+              {QUICK_REACTIONS.map((emoji) => (
+                <DropdownMenuItem
+                  key={emoji}
+                  onClick={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect()
+                    onReact?.(emoji, {
+                      x: (rect.left + rect.width / 2) / window.innerWidth,
+                      y: (rect.top + rect.height / 2) / window.innerHeight,
+                    })
+                  }}
+                  className="cursor-pointer text-base transition-transform"
+                >
+                  {emoji}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            onClick={onCopy}
+            className="size-6 text-muted-foreground hover:text-foreground"
+            title={copied ? "Copied!" : "Copy message"}
+            aria-label={copied ? "Copied!" : "Copy message"}
+          >
+            {copied ? (
+              <IconCheck className="size-3" />
+            ) : (
+              <IconCopy className="size-3" />
+            )}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            onClick={onShare}
+            className="size-6 text-muted-foreground hover:text-foreground"
+            title={shared ? "Shared!" : "Share message"}
+            aria-label={shared ? "Shared!" : "Share message"}
+          >
+            {shared ? (
+              <IconCheck className="size-3" />
+            ) : (
+              <IconShare className="size-3" />
+            )}
+          </Button>
+        </div>
+      )}
+    </MessageFooter>
+  )
+}
