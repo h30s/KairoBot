@@ -92,3 +92,74 @@ export function useComposerAttachments() {
           .catch((err) => {
             console.error("Upload error:", err);
 
+            const errorMsg =
+              err?.message || "Failed to upload file. Please try again.";
+
+            toast.add({
+              title: "Upload failed",
+              description: `Could not upload "${file.name}": ${errorMsg}`,
+              type: "error",
+            });
+
+            setAttachments((prev) =>
+              prev.map((item) =>
+                item.id === id
+                  ? { ...item, status: "error", errorMessage: errorMsg }
+                  : item,
+              ),
+            );
+          });
+      }
+    },
+    [attachments.length, uploadMutation],
+  );
+
+  const handleFileChange = React.useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      const files = event.target.files ? Array.from(event.target.files) : [];
+      if (files.length > 0) {
+        handleProcessFiles(files);
+      }
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    },
+    [handleProcessFiles],
+  );
+
+  const handleRemoveAttachment = React.useCallback(
+    (id: string) => {
+      setAttachments((prev) => {
+        const item = prev.find((a) => a.id === id);
+        if (item) {
+          if (item.previewUrl) {
+            URL.revokeObjectURL(item.previewUrl);
+          }
+          if (item.uploadedPath) {
+            deleteMutation.mutate(item.uploadedPath);
+          }
+        }
+        return prev.filter((a) => a.id !== id);
+      });
+    },
+    [deleteMutation],
+  );
+
+  const clearAttachments = React.useCallback(() => {
+    for (const a of attachments) {
+      if (a.previewUrl) {
+        URL.revokeObjectURL(a.previewUrl);
+      }
+    }
+    setAttachments([]);
+  }, [attachments]);
+
+  return {
+    attachments,
+    fileInputRef,
+    handleProcessFiles,
+    handleFileChange,
+    handleRemoveAttachment,
+    clearAttachments,
+  };
+}
