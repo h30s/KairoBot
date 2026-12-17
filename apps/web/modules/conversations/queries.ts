@@ -118,3 +118,105 @@ export function useInfiniteConversationDetailQuery(
   });
 }
 
+export type TimelineSearchResult = {
+  messageId: string;
+  conversationId: string;
+  role: string;
+  text: string;
+  createdAt: string;
+  agentId: string;
+  conversationTitle?: string | null;
+};
+
+export function useTimelineSearchQuery(query: string, enabled: boolean = true) {
+  const trimmed = query.trim();
+  return useQuery({
+    queryKey: ["timeline-search", trimmed],
+    queryFn: async () => {
+      if (!trimmed || trimmed.length < 2) return [];
+      const client = getClient();
+      const res = await (client.api.conversations as any).search.$get({
+        query: { q: trimmed, limit: "15" },
+      });
+      if (!res.ok) return [];
+      const data = (await res.json()) as { results: TimelineSearchResult[] };
+      return data.results || [];
+    },
+    enabled: enabled && trimmed.length >= 2,
+    staleTime: 30_000,
+  });
+}
+
+export function useToggleMessageReactionMutation(
+  conversationId?: string | null,
+) {
+  return useMutation({
+    mutationFn: async ({
+      messageId,
+      emoji,
+    }: {
+      messageId: string;
+      emoji: string;
+    }) => {
+      const client = getClient();
+      const res = await (client.api.conversations as any).messages[
+        ":messageId"
+      ].reaction.$post({
+        param: { messageId },
+        json: { emoji },
+      });
+      if (!res.ok) throw new Error("Failed to toggle reaction");
+      return (await res.json()) as {
+        success: boolean;
+        messageId: string;
+        reactions: string[];
+      };
+    },
+  });
+}
+
+export function useUploadConversationImageMutation() {
+  return useMutation({
+    mutationFn: async (file: File) => {
+      const client = getClient();
+      const res = await (client.api.conversations as any).upload.$post({
+        form: { file },
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || "Failed to upload image");
+      }
+
+      return (await res.json()) as {
+        success: boolean;
+        url: string;
+        path: string;
+        name: string;
+        mimeType: string;
+        sizeBytes?: number;
+      };
+    },
+  });
+}
+
+export function useDeleteConversationImageMutation() {
+  return useMutation({
+    mutationFn: async (path: string) => {
+      const client = getClient();
+      const res = await (client.api.conversations as any).upload.$delete({
+        json: { path },
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || "Failed to delete image");
+      }
+
+      return (await res.json()) as {
+        success: boolean;
+        path: string;
+      };
+    },
+  });
+}
