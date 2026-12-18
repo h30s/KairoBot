@@ -20,7 +20,7 @@ export default async function AuthLayout({
   } catch {
     hasSession = false;
   }
-  if (hasSession) return redirect("/");
+  if (hasSession) return redirect("/workspace");
   return (
     <div className="relative flex min-h-svh w-full items-center justify-center overflow-hidden bg-app px-4 py-10">
       <AsciiChatBackground />
