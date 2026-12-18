@@ -6,6 +6,6 @@ export const metadata: Metadata = {
   description: "Manage, orchestrate, and chat with your autonomous AI agents.",
 };
 
-export default function RootWorkspacePage() {
+export default function WorkspacePage() {
   return <AgentWorkspace />;
 }
