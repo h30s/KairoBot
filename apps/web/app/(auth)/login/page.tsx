@@ -35,7 +35,7 @@ export default function LoginPage() {
         return;
       }
 
-      router.push("/");
+      router.push("/workspace");
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "An unexpected error occurred.";
