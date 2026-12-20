@@ -76,7 +76,7 @@ export function AgentRail({
           <TooltipTrigger
             render={
               <Link
-                href="/"
+                href="/workspace"
                 aria-label="KairoBot workspace"
                 className={cn(
                   "relative grid size-10 place-items-center rounded-[12px] border border-line bg-control text-ink transition-colors duration-150 hover:bg-raised-hover",

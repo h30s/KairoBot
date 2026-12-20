@@ -136,7 +136,7 @@ export function SearchCommandDialog({
         <CommandGroup heading="Navigation">
           <CommandItem
             value="go to home workspace dashboard"
-            onSelect={() => handleSelect(() => router.push("/"))}
+            onSelect={() => handleSelect(() => router.push("/workspace"))}
           >
             <Home className="size-4" />
             <span>Workspace Home</span>

@@ -55,7 +55,7 @@ export function AgentWorkspace({ initialAgentId }: AgentWorkspaceProps) {
       agents.length > 0 &&
       !selectedAgent
     ) {
-      router.replace("/")
+      router.replace("/workspace")
     }
   }, [initialAgentId, agents, isLoadingAgents, selectedAgent, router])
 

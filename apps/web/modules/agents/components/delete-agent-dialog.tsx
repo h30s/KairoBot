@@ -60,7 +60,7 @@ export function DeleteAgentDialog({
       onSuccess?.(agent.id)
       onOpenChange(false)
 
-      router.replace("/")
+      router.replace("/workspace")
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to delete agent")
     } finally {
