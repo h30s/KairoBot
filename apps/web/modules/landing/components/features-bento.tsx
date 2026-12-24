@@ -87,7 +87,7 @@ export function FeaturesBento() {
   return (
     <section
       id="capabilities"
-      className="border-b border-line bg-panel/30 py-20 sm:py-24"
+      className="scroll-mt-20 border-b border-line bg-panel/30 py-14 sm:py-20 lg:py-24"
     >
       <div className="mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-8">
         <ScrollReveal>
@@ -102,9 +102,9 @@ export function FeaturesBento() {
           </div>
         </ScrollReveal>
 
-        <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <ScrollReveal className="lg:col-span-7">
-            <article className="relative flex h-full flex-col justify-between gap-6 overflow-hidden rounded-[22px] border border-line bg-control/85 p-6 shadow-[var(--shadow-sm)] sm:p-8">
+        <div className="mt-8 grid grid-cols-1 gap-4 sm:mt-10 sm:gap-5 md:grid-cols-2 lg:grid-cols-12">
+          <ScrollReveal className="md:col-span-2 lg:col-span-7">
+            <article className="relative flex h-full flex-col justify-between gap-5 overflow-hidden rounded-[20px] border border-line bg-control/85 p-5 shadow-[var(--shadow-sm)] sm:gap-6 sm:rounded-[22px] sm:p-8">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -top-24 -right-24 size-64 rounded-full opacity-35 blur-[70px]"
@@ -135,7 +135,7 @@ export function FeaturesBento() {
                         type="button"
                         onClick={() => setHitlIdx(idx)}
                         className={cn(
-                          "rounded-[10px] px-3 py-2 text-left text-[12px] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+                          "flex min-h-[38px] items-center justify-center rounded-[10px] px-2.5 py-2 text-center text-[11.5px] leading-tight font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring sm:px-3 xl:text-[12px]",
                           active
                             ? "bg-action text-action-foreground"
                             : "bg-panel/80 text-ink-secondary hover:bg-raised-hover hover:text-ink",
@@ -153,8 +153,8 @@ export function FeaturesBento() {
             </article>
           </ScrollReveal>
 
-          <ScrollReveal delayMs={80} className="lg:col-span-5">
-            <article className="relative flex h-full flex-col justify-between gap-6 overflow-hidden rounded-[22px] border border-line bg-control/85 p-6 shadow-[var(--shadow-sm)] sm:p-8">
+          <ScrollReveal delayMs={80} className="md:col-span-1 lg:col-span-5">
+            <article className="relative flex h-full flex-col justify-between gap-5 overflow-hidden rounded-[20px] border border-line bg-control/85 p-5 shadow-[var(--shadow-sm)] sm:gap-6 sm:rounded-[22px] sm:p-8">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -top-24 -right-24 size-56 rounded-full opacity-25 blur-[65px]"
@@ -198,8 +198,8 @@ export function FeaturesBento() {
                   <div
                     key={item.name}
                     className={cn(
-                      "flex items-center justify-between gap-3 rounded-[11px] bg-panel/80 px-3.5 py-2.5",
-                      item.indent && "ml-5",
+                      "flex flex-col items-start gap-0.5 rounded-[11px] bg-panel/80 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 md:flex-col md:items-start md:gap-0.5 xl:flex-row xl:items-center xl:justify-between xl:gap-3",
+                      item.indent && "ml-3 sm:ml-5",
                     )}
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
@@ -221,8 +221,8 @@ export function FeaturesBento() {
             </article>
           </ScrollReveal>
 
-          <ScrollReveal className="lg:col-span-5">
-            <article className="flex h-full flex-col justify-between gap-6 rounded-[22px] border border-line bg-control/85 p-6 shadow-[var(--shadow-sm)] sm:p-8">
+          <ScrollReveal className="md:col-span-1 lg:col-span-5">
+            <article className="flex h-full flex-col justify-between gap-5 rounded-[20px] border border-line bg-control/85 p-5 shadow-[var(--shadow-sm)] sm:gap-6 sm:rounded-[22px] sm:p-8">
               <div>
                 <h3 className="text-[18px] font-semibold tracking-[-0.02em] text-ink">
                   Per-agent memory & recall
@@ -277,8 +277,8 @@ export function FeaturesBento() {
             </article>
           </ScrollReveal>
 
-          <ScrollReveal delayMs={80} className="lg:col-span-7">
-            <article className="flex h-full flex-col justify-between gap-6 rounded-[22px] border border-line bg-control/85 p-6 shadow-[var(--shadow-sm)] sm:p-8">
+          <ScrollReveal delayMs={80} className="md:col-span-2 lg:col-span-7">
+            <article className="flex h-full flex-col justify-between gap-5 rounded-[20px] border border-line bg-control/85 p-5 shadow-[var(--shadow-sm)] sm:gap-6 sm:rounded-[22px] sm:p-8">
               <div className="max-w-[500px]">
                 <h3 className="text-[18px] font-semibold tracking-[-0.02em] text-ink">
                   Sandboxed artifacts & file viewers
@@ -330,8 +330,8 @@ export function FeaturesBento() {
             </article>
           </ScrollReveal>
 
-          <ScrollReveal className="lg:col-span-4">
-            <article className="flex h-full flex-col justify-between gap-5 rounded-[22px] border border-line bg-control/85 p-6 shadow-[var(--shadow-sm)] sm:p-7">
+          <ScrollReveal className="md:col-span-1 lg:col-span-4">
+            <article className="flex h-full flex-col justify-between gap-5 rounded-[20px] border border-line bg-control/85 p-5 shadow-[var(--shadow-sm)] sm:rounded-[22px] sm:p-7">
               <div>
                 <h3 className="text-[16.5px] font-semibold tracking-[-0.02em] text-ink">
                   Autonomous scheduling
@@ -356,8 +356,8 @@ export function FeaturesBento() {
             </article>
           </ScrollReveal>
 
-          <ScrollReveal delayMs={60} className="lg:col-span-4">
-            <article className="flex h-full flex-col justify-between gap-5 rounded-[22px] border border-line bg-control/85 p-6 shadow-[var(--shadow-sm)] sm:p-7">
+          <ScrollReveal delayMs={60} className="md:col-span-1 lg:col-span-4">
+            <article className="flex h-full flex-col justify-between gap-5 rounded-[20px] border border-line bg-control/85 p-5 shadow-[var(--shadow-sm)] sm:rounded-[22px] sm:p-7">
               <div>
                 <h3 className="text-[16.5px] font-semibold tracking-[-0.02em] text-ink">
                   Live SSE & audit logs
@@ -399,8 +399,8 @@ export function FeaturesBento() {
             </article>
           </ScrollReveal>
 
-          <ScrollReveal delayMs={120} className="lg:col-span-4">
-            <article className="flex h-full flex-col justify-between gap-5 rounded-[22px] border border-line bg-control/85 p-6 shadow-[var(--shadow-sm)] sm:p-7">
+          <ScrollReveal delayMs={120} className="md:col-span-2 lg:col-span-4">
+            <article className="flex h-full flex-col justify-between gap-5 rounded-[20px] border border-line bg-control/85 p-5 shadow-[var(--shadow-sm)] sm:rounded-[22px] sm:p-7">
               <div>
                 <h3 className="text-[16.5px] font-semibold tracking-[-0.02em] text-ink">
                   18 built-in tools, 41+ toggles
