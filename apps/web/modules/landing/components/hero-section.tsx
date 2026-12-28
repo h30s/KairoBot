@@ -12,22 +12,22 @@ export function HeroSection() {
 
   return (
     <section
-      className="relative overflow-hidden border-b border-line pb-20 sm:pb-28"
-      style={{ paddingTop: "9.25rem" }}
+      className="relative overflow-hidden border-b border-line pb-14 sm:pb-20 lg:pb-28"
+      style={{ paddingTop: "clamp(6.75rem, 11vw, 9.25rem)" }}
     >
       <HeroSkyBackground />
 
       <div className="relative z-10 mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-[740px] text-center">
-          <h1 className="min-w-0 text-balance text-[clamp(2.45rem,5.4vw,4.15rem)] leading-[1.04] font-semibold tracking-[-0.04em] text-ink">
+          <h1 className="min-w-0 text-balance text-[clamp(2rem,5.2vw,4.15rem)] leading-[1.05] font-semibold tracking-[-0.04em] text-ink">
             One workspace for autonomous AI agents.
           </h1>
-          <p className="mx-auto mt-5 max-w-[620px] text-pretty text-[16px] leading-[1.6] text-ink-secondary sm:text-[18px]">
+          <p className="mx-auto mt-4 max-w-[620px] text-pretty text-[15px] leading-[1.6] text-ink-secondary sm:mt-5 sm:text-[18px]">
             Browse in cloud sandboxes, render interactive artifacts, delegate
             subtasks, and schedule recurring runs with your own API keys.
           </p>
 
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-6 flex flex-col items-stretch justify-center gap-2.5 sm:mt-7 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
             {isSignedIn ? (
               <Button
                 render={<Link href="/workspace" />}
@@ -54,7 +54,7 @@ export function HeroSection() {
           </div>
         </div>
 
-        <div className="mt-12 sm:mt-14">
+        <div className="mt-9 sm:mt-12 lg:mt-14">
           <HeroWorkspaceDemo />
         </div>
       </div>
