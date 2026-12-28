@@ -205,12 +205,13 @@ export function HeroSkyBackground() {
     const drawCrescentMoon = (t: number) => {
       if (width < 640) return;
 
-      const moonX = width * 0.86;
-      const moonY = 128;
-      const outerR = 46;
-      const cutoutOffsetX = 18;
-      const cutoutOffsetY = -12;
-      const cutoutR = 40;
+      const isCompact = width < 960;
+      const moonX = width * (isCompact ? 0.9 : 0.86);
+      const moonY = isCompact ? 104 : 128;
+      const outerR = isCompact ? 34 : 46;
+      const cutoutOffsetX = isCompact ? 13 : 18;
+      const cutoutOffsetY = isCompact ? -9 : -12;
+      const cutoutR = isCompact ? 30 : 40;
       const breath = reduceMotion ? 1 : 0.88 + 0.12 * Math.sin(t * 0.7);
 
       const halo = ctx.createRadialGradient(moonX, moonY, 8, moonX, moonY, 130);
