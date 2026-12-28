@@ -41,7 +41,7 @@ export function HeroArtifactPane({ onClose }: { onClose?: () => void }) {
   };
 
   return (
-    <div className="flex h-full flex-col border-l border-line bg-background">
+    <div className="flex h-full min-h-0 flex-col border-line bg-background lg:border-l">
       <div className="flex h-[42px] shrink-0 items-center justify-between gap-2 border-b border-line bg-panel/70 px-3">
         <div className="flex min-w-0 items-center gap-1.5">
           <div className="flex items-center rounded-[7px] border border-line bg-inset p-0.5">
@@ -103,7 +103,7 @@ export function HeroArtifactPane({ onClose }: { onClose?: () => void }) {
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col p-3.5">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3.5">
         {viewMode === "code" ? (
           <pre className="flex-1 overflow-x-auto rounded-[10px] border border-line bg-inset p-3 font-mono text-[11px] leading-[18px] text-ink-secondary">
             {ARTIFACT_SNIPPET}
