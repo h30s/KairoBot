@@ -20,7 +20,7 @@ export function HeroDelegationPane() {
       </p>
 
       <div className="overflow-hidden rounded-[10px] border border-line bg-panel/70">
-        <div className="grid grid-cols-12 border-b border-line bg-inset/60 px-3 py-1.5 text-[10.5px] font-medium text-ink-tertiary">
+        <div className="hidden grid-cols-12 border-b border-line bg-inset/60 px-3 py-1.5 text-[10.5px] font-medium text-ink-tertiary sm:grid">
           <span className="col-span-3">Agent</span>
           <span className="col-span-6">Role</span>
           <span className="col-span-3 text-right">Model</span>
@@ -33,17 +33,22 @@ export function HeroDelegationPane() {
               type="button"
               onClick={() => setActiveId(node.id)}
               className={cn(
-                "grid w-full grid-cols-12 items-center gap-2 border-b border-line px-3 py-2 text-left text-[11.5px] transition-colors last:border-b-0",
+                "flex w-full flex-col gap-0.5 border-b border-line px-3 py-2.5 text-left text-[11.5px] transition-colors last:border-b-0 sm:grid sm:grid-cols-12 sm:items-center sm:gap-2 sm:py-2",
                 active ? "bg-raised text-ink" : "hover:bg-ink/[0.04]",
               )}
             >
-              <span className="col-span-3 truncate font-semibold text-ink">
-                {node.name}
+              <span className="flex items-center justify-between gap-2 sm:col-span-3 sm:block">
+                <span className="truncate font-semibold text-ink">
+                  {node.name}
+                </span>
+                <span className="shrink-0 font-mono text-[10px] text-ink-dim sm:hidden">
+                  {node.model}
+                </span>
               </span>
-              <span className="col-span-6 truncate text-ink-tertiary">
+              <span className="truncate text-ink-tertiary sm:col-span-6">
                 {node.role}
               </span>
-              <span className="col-span-3 truncate text-right font-mono text-[10.5px] text-ink-dim">
+              <span className="hidden truncate text-right font-mono text-[10.5px] text-ink-dim sm:col-span-3 sm:block">
                 {node.model}
               </span>
             </button>
