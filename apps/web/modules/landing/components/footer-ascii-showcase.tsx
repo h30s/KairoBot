@@ -190,7 +190,7 @@ export function FooterAsciiShowcase() {
     <div
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className="relative flex w-full items-center justify-start select-none lg:-ml-3"
+      className="relative flex w-full items-center justify-center select-none sm:justify-start lg:-ml-3"
     >
       <canvas
         ref={canvasRef}
