@@ -99,7 +99,11 @@ export function HeroWorkspaceDemo() {
     setComposerValue("");
     setSlashOpen(false);
     setReplayKey((prev) => prev + 1);
-    if (id === "builder") setArtifactOpen(true);
+    if (id === "builder") {
+      const isDesktop =
+        typeof window !== "undefined" && window.innerWidth >= 1024;
+      setArtifactOpen(isDesktop);
+    }
   };
 
   const handleSubmit = (event: React.FormEvent) => {
@@ -121,18 +125,18 @@ export function HeroWorkspaceDemo() {
 
   return (
     <div className="mx-auto w-full max-w-[1360px]">
-      <div className="relative rounded-[24px] p-px shadow-[0_36px_110px_-24px_rgba(17,10,48,0.62)]">
+      <div className="relative rounded-[18px] p-px shadow-[0_36px_110px_-24px_rgba(17,10,48,0.62)] sm:rounded-[24px]">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-px rounded-[24px]"
+          className="pointer-events-none absolute -inset-px rounded-[18px] sm:rounded-[24px]"
           style={{
             background:
               "linear-gradient(180deg, color-mix(in oklab, var(--logo-lilac) 48%, var(--line)) 0%, color-mix(in oklab, var(--ink) 14%, var(--line)) 36%, var(--line) 100%)",
           }}
         />
 
-        <div className="relative overflow-hidden rounded-[23px] bg-app">
-          <div className="flex h-[680px] w-full overflow-hidden lg:h-[740px]">
+        <div className="relative overflow-hidden rounded-[17px] bg-app sm:rounded-[23px]">
+          <div className="flex h-[600px] w-full overflow-hidden sm:h-[680px] lg:h-[740px]">
             <aside className="hidden w-[58px] shrink-0 flex-col items-center border-r border-line bg-panel sm:flex">
               <div className="flex h-[46px] w-full shrink-0 items-center justify-center border-b border-edge">
                 <KairoBotLogo className="size-7" />
@@ -394,13 +398,13 @@ export function HeroWorkspaceDemo() {
             </aside>
 
             <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-app">
-              <div className="flex h-[46px] shrink-0 items-center justify-between gap-2 border-b border-line bg-app px-4">
-                <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-[46px] shrink-0 items-center justify-between gap-2 border-b border-line bg-app px-3 sm:px-4">
+                <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
                   <Blobatar
                     name={activeAgent.avatarSeed}
                     className="size-6! shrink-0 rounded-[7px]!"
                   />
-                  <span className="shrink-0 text-[13.5px] font-semibold text-ink">
+                  <span className="truncate text-[13px] font-semibold text-ink sm:shrink-0 sm:text-[13.5px]">
                     {activeAgent.name}
                   </span>
                   <span className="hidden truncate text-[12.5px] text-ink-tertiary sm:inline">
@@ -428,17 +432,43 @@ export function HeroWorkspaceDemo() {
                   </button>
                   <button
                     type="button"
+                    aria-label="Replay run"
                     onClick={() => setReplayKey((prev) => prev + 1)}
-                    className="inline-flex h-7 items-center gap-1.5 rounded-[7px] px-2.5 text-[12px] font-medium text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink"
+                    className="inline-flex h-7 items-center gap-1.5 rounded-[7px] px-2 text-[12px] font-medium text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink sm:px-2.5"
                   >
-                    <IconHistory className="size-3.5" />
+                    <IconHistory className="hidden size-3.5 sm:inline" />
                     <span className="hidden sm:inline">Runs</span>
                     <IconRefresh className="size-3.5 sm:hidden" />
                   </button>
                 </div>
               </div>
 
-              <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-12">
+              <div className="no-scrollbar flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-line bg-panel/60 px-3 py-2 md:hidden">
+                {DEMO_AGENTS.map((agent) => {
+                  const active = agent.id === activeId;
+                  return (
+                    <button
+                      key={agent.id}
+                      type="button"
+                      onClick={() => selectAgent(agent.id)}
+                      className={cn(
+                        "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11.5px] font-medium transition-colors",
+                        active
+                          ? "border-ink/20 bg-action text-action-foreground"
+                          : "border-line bg-control text-ink-secondary hover:text-ink",
+                      )}
+                    >
+                      <Blobatar
+                        name={agent.avatarSeed}
+                        className="size-4! shrink-0 rounded-[4px]!"
+                      />
+                      <span className="whitespace-nowrap">{agent.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="relative grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-12">
                 <div
                   className={cn(
                     "relative flex min-h-0 min-w-0 flex-col justify-between overflow-hidden",
@@ -449,24 +479,24 @@ export function HeroWorkspaceDemo() {
 
                   <div
                     key={`${activeId}-${replayKey}`}
-                    className="no-scrollbar relative z-10 flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto p-5 motion-safe:animate-[empty-in_240ms_ease-out_both]"
+                    className="no-scrollbar relative z-10 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 sm:gap-3.5 sm:p-5 motion-safe:animate-[empty-in_240ms_ease-out_both]"
                   >
-                    <p className="text-center text-[11.5px] text-ink-dim">
+                    <p className="text-center text-[11px] text-ink-dim sm:text-[11.5px]">
                       Today 01:35
                     </p>
 
                     <div className="flex justify-end">
-                      <div className="max-w-[82%] rounded-[18px] bg-bubble-user px-4 py-3 text-[13px] leading-[19.5px] text-bubble-user-ink">
+                      <div className="max-w-[92%] rounded-[16px] bg-bubble-user px-3.5 py-2.5 text-[12.5px] leading-[18.5px] text-bubble-user-ink sm:max-w-[82%] sm:rounded-[18px] sm:px-4 sm:py-3 sm:text-[13px] sm:leading-[19.5px]">
                         {customPrompt ?? activeAgent.userPrompt}
                       </div>
                     </div>
 
-                    <div className="flex items-start gap-2.5">
+                    <div className="flex items-start gap-2 sm:gap-2.5">
                       <Blobatar
                         name={activeAgent.avatarSeed}
                         className="mt-4 hidden size-7! shrink-0 rounded-[8px]! sm:block"
                       />
-                      <div className="min-w-0 max-w-[90%] flex-1">
+                      <div className="min-w-0 max-w-full flex-1 sm:max-w-[90%]">
                         <p
                           className="mb-1 text-[12px] font-medium"
                           style={{ color: activeAgent.accent }}
@@ -474,7 +504,7 @@ export function HeroWorkspaceDemo() {
                           {activeAgent.name}
                         </p>
 
-                        <div className="rounded-[18px] border border-line bg-bubble-agent p-4 shadow-[var(--shadow-sm)]">
+                        <div className="rounded-[16px] border border-line bg-bubble-agent p-3 shadow-[var(--shadow-sm)] sm:rounded-[18px] sm:p-4">
                           <div className="mb-3 space-y-1">
                             {activeAgent.steps.map((step) => {
                               const isOpen = expandedStep === step.toolName;
@@ -610,8 +640,8 @@ export function HeroWorkspaceDemo() {
                           setComposerValue(event.target.value);
                           setSlashOpen(event.target.value.startsWith("/"));
                         }}
-                        placeholder={`Message ${activeAgent.name} (type / for commands)`}
-                        className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink placeholder:text-ink-tertiary focus:outline-none"
+                        placeholder="Ask or type / for commands"
+                        className="min-w-0 flex-1 bg-transparent text-[13px] text-ink placeholder:text-ink-tertiary focus:outline-none sm:text-[13.5px]"
                       />
                       <span className="hidden rounded-full border border-line bg-panel px-2.5 py-1 font-mono text-[11px] text-ink-tertiary sm:inline-block">
                         {activeAgent.model}
@@ -631,7 +661,7 @@ export function HeroWorkspaceDemo() {
                 </div>
 
                 {showArtifactPane && (
-                  <div className="hidden lg:col-span-5 lg:block">
+                  <div className="absolute inset-0 z-20 lg:static lg:z-auto lg:col-span-5 lg:block">
                     <HeroArtifactPane onClose={() => setArtifactOpen(false)} />
                   </div>
                 )}
