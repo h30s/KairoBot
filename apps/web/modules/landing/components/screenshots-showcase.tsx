@@ -46,7 +46,10 @@ export function ScreenshotsShowcase() {
   };
 
   return (
-    <section id="showcase" className="border-b border-line py-20 sm:py-28">
+    <section
+      id="showcase"
+      className="scroll-mt-20 border-b border-line py-14 sm:py-20 lg:py-28"
+    >
       <div className="mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-8">
         <ScrollReveal>
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -79,8 +82,8 @@ export function ScreenshotsShowcase() {
           </div>
         </ScrollReveal>
 
-        <div className="mt-12 hidden items-start gap-8 lg:grid lg:grid-cols-12">
-          <div className="lg:col-span-3">
+        <div className="mt-12 hidden items-start gap-6 lg:grid lg:grid-cols-12 xl:gap-8">
+          <div className="lg:col-span-4 xl:col-span-3">
             {SHOWCASE_SHOTS.map((shot, idx) => {
               const active = idx === activeIndex;
               return (
@@ -90,7 +93,7 @@ export function ScreenshotsShowcase() {
                     stepRefs.current[idx] = node;
                   }}
                   data-step-index={idx}
-                  className="flex min-h-[290px] items-center"
+                  className="flex min-h-[250px] items-center xl:min-h-[290px]"
                 >
                   <button
                     type="button"
@@ -122,7 +125,7 @@ export function ScreenshotsShowcase() {
             })}
           </div>
 
-          <div className="lg:sticky lg:top-36 lg:col-span-9">
+          <div className="lg:sticky lg:top-24 lg:col-span-8 xl:top-32 xl:col-span-9">
             <div className="relative overflow-hidden rounded-[20px] border border-line bg-panel shadow-[0_36px_100px_-24px_rgba(12,8,34,0.68)]">
               <div className="relative aspect-[16/10] w-full overflow-hidden">
                 {SHOWCASE_SHOTS.map((shot, idx) => {
@@ -159,16 +162,16 @@ export function ScreenshotsShowcase() {
           </div>
         </div>
 
-        <div className="mt-10 space-y-8 lg:hidden">
+        <div className="mt-9 space-y-8 md:grid md:grid-cols-2 md:gap-x-6 md:gap-y-10 md:space-y-0 lg:hidden">
           {SHOWCASE_SHOTS.map((shot) => (
             <div key={shot.id} className="space-y-3">
-              <div className="overflow-hidden rounded-[16px] border border-line shadow-[var(--shadow-lg)]">
+              <div className="overflow-hidden rounded-[14px] border border-line shadow-[var(--shadow-lg)] sm:rounded-[16px]">
                 <Image
                   src={shot.src}
                   alt={shot.alt}
                   width={1440}
                   height={900}
-                  sizes="100vw"
+                  sizes="(max-width: 768px) 100vw, 50vw"
                   className="aspect-[16/10] w-full object-cover object-top"
                 />
               </div>
@@ -187,7 +190,7 @@ export function ScreenshotsShowcase() {
           ))}
         </div>
 
-        <div className="mt-20 grid grid-cols-1 gap-x-6 gap-y-10 md:grid-cols-2">
+        <div className="mt-14 grid grid-cols-1 gap-x-6 gap-y-8 sm:mt-20 sm:gap-y-10 md:grid-cols-2">
           {SECONDARY_GALLERY.map((item, idx) => (
             <ScrollReveal key={item.src} delayMs={60 * idx}>
               <div className="space-y-3">
