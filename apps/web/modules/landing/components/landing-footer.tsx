@@ -94,9 +94,9 @@ export function LandingFooter() {
 
   return (
     <footer className="relative overflow-hidden bg-app">
-      <div className="mx-auto max-w-[1380px] px-4 pt-16 pb-16 sm:px-6 sm:pt-20 lg:px-8">
-        <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-12 lg:gap-10">
-          <div className="flex items-center lg:col-span-4 lg:pt-2">
+      <div className="mx-auto max-w-[1380px] px-4 pt-12 pb-12 sm:px-6 sm:pt-16 sm:pb-16 lg:px-8 lg:pt-20">
+        <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12 lg:gap-10">
+          <div className="flex items-center justify-center sm:justify-start lg:col-span-4 lg:pt-2">
             <FooterAsciiShowcase />
           </div>
 
@@ -148,7 +148,7 @@ export function LandingFooter() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-8 border-t border-line pt-9 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-x-6 gap-y-8 border-t border-line pt-9 sm:grid-cols-3 md:grid-cols-5">
               {FOOTER_COLUMNS.map((column) => (
                 <div key={column.heading}>
                   <p className="text-[13px] font-semibold text-ink">
@@ -192,7 +192,7 @@ export function LandingFooter() {
       </div>
 
       <div className="relative z-10 border-t border-line">
-        <div className="mx-auto flex max-w-[1380px] flex-col items-start justify-between gap-4 px-4 py-6 sm:flex-row sm:items-center sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-[1380px] flex-col items-start justify-between gap-4 px-4 py-6 sm:px-6 lg:flex-row lg:items-center lg:px-8">
           <div className="flex flex-wrap items-center gap-3">
             <Link
               href="/"
