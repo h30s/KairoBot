@@ -150,7 +150,7 @@ export function IntegrationsSection() {
   React.useEffect(() => {
     const syncFromScroll = () => {
       const track = trackRef.current;
-      if (!track || window.innerWidth < 1024) return;
+      if (!track || window.innerWidth < 1280) return;
 
       const rect = track.getBoundingClientRect();
       const scrollable = track.offsetHeight - (window.innerHeight - NAV_HEIGHT);
@@ -204,7 +204,7 @@ export function IntegrationsSection() {
     if (firstMatch) setSelectedId(firstMatch.app.id);
 
     const track = trackRef.current;
-    if (!track || window.innerWidth < 1024) return;
+    if (!track || window.innerWidth < 1280) return;
     const stepIdx = SCROLL_ORDER.indexOf(nextCategory);
     if (stepIdx < 0) return;
 
@@ -222,14 +222,14 @@ export function IntegrationsSection() {
     matchingNodes[0];
 
   return (
-    <section id="integrations" className="border-b border-line">
+    <section id="integrations" className="scroll-mt-20 border-b border-line">
       <div
         ref={trackRef}
-        className="hidden lg:block"
+        className="hidden xl:block"
         style={{ height: `${SCROLL_ORDER.length * VH_PER_STEP}vh` }}
       >
-        <div className="sticky top-[56px] flex h-[calc(100svh-56px)] flex-col justify-center overflow-hidden">
-          <div className="mx-auto w-full max-w-[1380px] px-4 sm:px-6 lg:px-8">
+        <div className="sticky top-[56px] flex h-[calc(100svh-56px)] flex-col justify-center overflow-hidden py-4">
+          <div className="mx-auto w-full max-w-[1380px] px-6 lg:px-8">
             <div className="mx-auto max-w-[660px] text-center">
               <h2 className="text-balance text-[clamp(1.6rem,2.5vw,2.2rem)] leading-[1.12] font-semibold tracking-[-0.03em] text-ink">
                 One hub for 23 connected apps
@@ -239,7 +239,7 @@ export function IntegrationsSection() {
                 Context Protocol servers over Streamable HTTP.
               </p>
 
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-1.5">
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">
                 {INTEGRATION_CATEGORIES.map((item) => {
                   const active = category === item.id;
                   return (
@@ -263,7 +263,7 @@ export function IntegrationsSection() {
 
             <fieldset
               aria-label="Connected apps graph"
-              className="relative mx-auto mt-8 aspect-[1280/560] w-full max-w-[1320px] border-0 p-0"
+              className="relative mx-auto mt-6 aspect-[1280/560] w-full max-w-[min(1320px,calc((100svh-235px)*1280/560))] border-0 p-0"
             >
               <div
                 aria-hidden="true"
@@ -348,7 +348,7 @@ export function IntegrationsSection() {
               </svg>
 
               <div className="pointer-events-none absolute top-1/2 left-1/2 z-20 -translate-x-1/2 -translate-y-1/2">
-                <KairoBotLogo className="size-36 drop-shadow-[0_20px_54px_rgba(108,59,251,0.72)]" />
+                <KairoBotLogo className="size-24 drop-shadow-[0_20px_54px_rgba(108,59,251,0.72)] 2xl:size-36" />
               </div>
 
               {ALL_NODES.map((node) => {
@@ -379,7 +379,7 @@ export function IntegrationsSection() {
                         : undefined,
                     }}
                     className={cn(
-                      "absolute z-10 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2.5 rounded-full border bg-control/95 px-3.5 py-2.5 backdrop-blur-sm transition-[transform,opacity,border-color,box-shadow] duration-250 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      "absolute z-10 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-full border bg-control/95 px-2.5 py-1.5 backdrop-blur-sm transition-[transform,opacity,border-color,box-shadow] duration-250 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring 2xl:gap-2.5 2xl:px-3.5 2xl:py-2.5",
                       node.side === "right" && "flex-row-reverse",
                       isSelected
                         ? "z-20 scale-108"
@@ -394,11 +394,11 @@ export function IntegrationsSection() {
                       width={24}
                       height={24}
                       className={cn(
-                        "size-6 shrink-0 object-contain",
+                        "size-5 shrink-0 object-contain 2xl:size-6",
                         isMono && "invert dark:invert-0",
                       )}
                     />
-                    <span className="text-[13px] font-medium whitespace-nowrap text-ink">
+                    <span className="text-[12px] font-medium whitespace-nowrap text-ink 2xl:text-[13px]">
                       {node.app.name}
                     </span>
                   </button>
@@ -409,16 +409,27 @@ export function IntegrationsSection() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-[1380px] px-4 py-16 sm:px-6 lg:hidden">
+      <div className="mx-auto max-w-[1380px] px-4 py-14 sm:px-6 sm:py-20 xl:hidden">
         <div className="mx-auto max-w-[660px] text-center">
-          <h2 className="text-balance text-[clamp(1.65rem,2.7vw,2.35rem)] leading-[1.12] font-semibold tracking-[-0.03em] text-ink">
+          <div className="relative mx-auto mb-5 flex size-20 items-center justify-center sm:size-24">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 scale-150 rounded-full blur-[34px]"
+              style={{
+                background:
+                  "radial-gradient(circle, rgba(108,59,251,0.42) 0%, transparent 72%)",
+              }}
+            />
+            <KairoBotLogo className="relative size-16 drop-shadow-[0_14px_34px_rgba(108,59,251,0.68)] sm:size-20" />
+          </div>
+          <h2 className="text-balance text-[clamp(1.6rem,2.7vw,2.25rem)] leading-[1.12] font-semibold tracking-[-0.03em] text-ink">
             One hub for 23 connected apps
           </h2>
-          <p className="mx-auto mt-3 max-w-[520px] text-[15px] leading-[1.6] text-ink-tertiary">
+          <p className="mx-auto mt-2.5 max-w-[520px] text-[15px] leading-[1.6] text-ink-tertiary">
             Authorize tools through Composio or register external Model Context
             Protocol servers over Streamable HTTP.
           </p>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-1.5">
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-1.5">
             {INTEGRATION_CATEGORIES.map((item) => {
               const active = category === item.id;
               return (
@@ -430,7 +441,7 @@ export function IntegrationsSection() {
                     "rounded-full border px-3.5 py-1.5 text-[12.5px] font-medium transition-colors",
                     active
                       ? "border-ink/20 bg-action text-action-foreground"
-                      : "border-line bg-control text-ink-secondary",
+                      : "border-line bg-control text-ink-secondary hover:text-ink",
                   )}
                 >
                   {item.label}
@@ -440,7 +451,7 @@ export function IntegrationsSection() {
           </div>
         </div>
 
-        <div className="mt-8 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        <div className="mt-8 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
           {AVAILABLE_INTEGRATIONS.map((app) => {
             const color = BRAND_COLORS[app.id] ?? "#a765dc";
             const isSelected = activeNode?.app.id === app.id;
