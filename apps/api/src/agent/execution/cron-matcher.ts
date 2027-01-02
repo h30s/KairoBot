@@ -131,12 +131,15 @@ export function cronMatchesDate(
     string,
   ];
 
+  const domMatches = matchesCronField(domF, zoned.dayOfMonth, 1, 31);
+  const dowMatches = matchesCronField(dowF, zoned.dayOfWeek, 0, 6, true);
+  const bothDayFieldsRestricted = domF.trim() !== "*" && dowF.trim() !== "*";
+
   const ok =
     matchesCronField(minF, zoned.minute, 0, 59) &&
     matchesCronField(hourF, zoned.hour, 0, 23) &&
-    matchesCronField(domF, zoned.dayOfMonth, 1, 31) &&
-    matchesCronField(monF, zoned.month, 1, 12) &&
-    matchesCronField(dowF, zoned.dayOfWeek, 0, 6, true);
+    (bothDayFieldsRestricted ? domMatches || dowMatches : domMatches && dowMatches) &&
+    matchesCronField(monF, zoned.month, 1, 12);
 
   return { matches: ok, minuteKey: zoned.minuteKey };
 }
