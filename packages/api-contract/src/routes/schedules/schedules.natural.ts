@@ -70,7 +70,15 @@ export function fallbackParseSchedulePrompt(prompt: string): ParsedScheduleOutpu
 
   let cron = `${minute} ${hour} * * *`;
 
-  if (lower.includes("hourly") || lower.includes("every hour")) {
+  const minuteInterval = lower.match(/\bevery\s+(\d{1,3})\s*(?:minutes?|mins?)\b/);
+  const everyMinute = /\bevery\s+minute\b/.test(lower);
+  const intervalMinutes = minuteInterval ? parseInt(minuteInterval[1] ?? "", 10) : 0;
+
+  if (everyMinute) {
+    cron = "* * * * *";
+  } else if (intervalMinutes >= 1 && intervalMinutes <= 59) {
+    cron = `*/${intervalMinutes} * * * *`;
+  } else if (lower.includes("hourly") || lower.includes("every hour")) {
     cron = `${minute} * * * *`;
   } else if (lower.includes("every 2 hours")) {
     cron = `${minute} */2 * * *`;
