@@ -99,6 +99,10 @@ export function normalizeTriggerTimezone(tz?: string | null): string {
     const minutes = parseInt(offsetMatch[3] ?? "0", 10);
     const totalMinutes = (sign === "-" ? -1 : 1) * (hours * 60 + minutes);
 
+    if (hours > 14 || minutes > 59 || (hours === 14 && minutes > 0)) {
+      throw new RangeError(`Unsupported UTC offset: ${cleaned}`);
+    }
+
     switch (totalMinutes) {
       case -480:
         return "America/Los_Angeles";
@@ -110,6 +114,10 @@ export function normalizeTriggerTimezone(tz?: string | null): string {
         return "America/New_York";
       case -240:
         return "America/Halifax";
+      case -570:
+        return "Pacific/Marquesas";
+      case -210:
+        return "America/St_Johns";
       case -180:
         return "America/Sao_Paulo";
       case 0:
@@ -150,6 +158,12 @@ export function normalizeTriggerTimezone(tz?: string | null): string {
         return "Pacific/Guadalcanal";
       case 720:
         return "Pacific/Auckland"; // UTC+12
+      case 765:
+        return "Pacific/Chatham"; // UTC+12:45
+      case 780:
+        return "Pacific/Tongatapu"; // UTC+13
+      case 840:
+        return "Pacific/Kiritimati"; // UTC+14
     }
   }
 
